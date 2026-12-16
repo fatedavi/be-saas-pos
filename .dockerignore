@@ -1,0 +1,6 @@
+.git
+.env
+.env.*
+*.txt
+postgres-data
+coverage.out

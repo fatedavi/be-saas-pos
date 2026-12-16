@@ -1,0 +1,16 @@
+# VS Code settings
+.vscode/*
+!.vscode/launch.json
+!.vscode/settings.json
+
+# Environment variables
+.env
+.local-env
+
+# Local data / build output
+postgres-data/
+coverage.out
+/main
+certs
+
+.claude/settings.local.json

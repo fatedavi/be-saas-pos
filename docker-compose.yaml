@@ -1,0 +1,84 @@
+name: kasora
+
+services:
+  db:
+    container_name: kasora-db
+    image: postgres:15.9-alpine3.20
+    networks:
+      - app-net
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: kasora_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrations:
+    container_name: kasora-migrations
+    image: amacneil/dbmate:2.28
+    networks:
+      - app-net
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/kasora_db?sslmode=disable
+      DBMATE_MIGRATIONS_DIR: /db/migrations
+      DBMATE_NO_DUMP_SCHEMA: "true"
+    volumes:
+      - ./migration/db/script:/db/migrations
+    command: ["up"]
+
+  app:
+    container_name: kasora-app
+    build:
+      context: .
+      dockerfile: deployment/Dockerfile
+    networks:
+      - app-net
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+    ports:
+      - "8000:8000"
+
+  app-debug:
+    container_name: kasora-app-debug
+    build:
+      context: .
+      dockerfile: deployment/Dockerfile.debug
+    profiles: ["debug"]
+    networks:
+      - app-net
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+    ports:
+      - "8000:8000"
+      - "4000:4000"
+
+volumes:
+  postgres_data:
+
+networks:
+  app-net:
+    driver: bridge
