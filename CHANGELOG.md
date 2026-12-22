@@ -3,6 +3,13 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versi mengikuti [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-22
+
+### Added
+- Endpoint `GET /health` (`/healthz` tetap ada untuk healthcheck Docker)
+- GitHub Actions CI: build, vet, test, golangci-lint, gosec
+- Unit test untuk endpoint health
+
 ## [0.3.0] - 2026-12-17
 
 ### Changed
