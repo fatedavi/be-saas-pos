@@ -22,7 +22,7 @@ cd be-saas-pos
 cp .env.example .env
 
 docker compose up -d --build     # db + migrations + app
-curl localhost:8000/healthz      # -> ok
+curl localhost:8000/health       # -> ok
 ```
 
 | Service | Container | Alamat di host |
@@ -97,7 +97,7 @@ Dibaca dari environment atau `.env` (contoh: `.env.example`).
 │   ├── config/                 # env → config struct
 │   ├── logger/                 # slog JSON logger
 │   ├── modules/                # infra modules (db, ...)
-│   └── server/                 # HTTP server, middleware, /healthz
+│   └── server/                 # HTTP server, middleware, /health
 ├── internal/
 │   ├── entity/                 # struct domain, tanpa logic
 │   ├── handler/http/           # routes, JSON ↔ entity, validasi, error → HTTP status

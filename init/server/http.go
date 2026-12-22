@@ -19,10 +19,8 @@ import (
 func RunHTTPServer(ctx context.Context, cfg config.Main, repo modules.Modules) (*http.Server, error) {
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("ok"))
-	})
+	mux.HandleFunc("GET /health", healthHandler)
+	mux.HandleFunc("GET /healthz", healthHandler) // dipakai HEALTHCHECK Docker
 
 	dependency.InitHTTPDependency(mux, repo, cfg)
 
@@ -50,6 +48,11 @@ func RunHTTPServer(ctx context.Context, cfg config.Main, repo modules.Modules) (
 	}()
 	slog.Info("http server listening", "addr", httpServer.Addr)
 	return httpServer, nil
+}
+
+func healthHandler(w http.ResponseWriter, _ *http.Request) {
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte("ok"))
 }
 
 func recoveryMiddleware(next http.Handler) http.Handler {
