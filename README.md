@@ -9,7 +9,9 @@ Backend SaaS POS (Point of Sale) multi-merchant.
 
 ## Status
 
-Fase 1: inisialisasi project, database lokal, dan migrasi semua tabel. Belum ada endpoint bisnis.
+Fase 1: inisialisasi project, database lokal, dan migrasi semua tabel.
+Endpoint yang sudah ada: `/health`, `POST /api/v1/auth/login`, `/auth/refresh`, `/auth/logout`.
+Daftar endpoint yang direncanakan ada di `docs/api-endpoints.md` (draf).
 Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
 
 ## Quick start
@@ -20,6 +22,8 @@ Cukup butuh Docker + Docker Compose.
 git clone https://github.com/fatedavi/be-saas-pos.git
 cd be-saas-pos
 cp .env.example .env
+# isi JWT_SECRET (wajib, min. 32 karakter), mis. otomatis:
+sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -base64 48)|" .env
 
 docker compose up -d --build     # db + migrations + app
 curl localhost:8000/health       # -> ok
@@ -87,6 +91,12 @@ Dibaca dari environment atau `.env` (contoh: `.env.example`).
 | `DB_PASSWORD` | `postgres` | Password database |
 | `DB_NAME` | `kasora_db` | Nama database |
 | `DB_SSL_MODE` | `disable` | SSL mode |
+| `JWT_SECRET` | kosong | **Wajib**, min. 32 karakter. App gagal start bila kosong atau pendek |
+| `AUTH_ACCESS_TOKEN_TTL` | `15m` | Umur access token |
+| `AUTH_REFRESH_TOKEN_TTL` | `168h` | Umur refresh token (cookie `httpOnly`) |
+| `AUTH_MAX_FAILED_ATTEMPTS` | `5` | Login gagal berturut-turut sebelum akun dikunci |
+| `AUTH_LOCK_DURATION` | `15m` | Lama akun dikunci |
+| `AUTH_COOKIE_SECURE` | `true` | Atribut `Secure` cookie refresh; `false` hanya untuk dev lewat HTTP |
 
 ## Struktur
 

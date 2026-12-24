@@ -3,6 +3,23 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versi mengikuti [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-24
+
+### Added
+- PSPDI-9: `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`
+- Password di-hash dengan argon2id; access token JWT HS256 berumur 15 menit dengan claim minimal
+  (`sub`, `mid`, `role`, `jti`, `iat`, `exp`); refresh token acak di cookie `httpOnly`, disimpan sebagai hash SHA-256 dan dirotasi tiap dipakai
+- Akun dikunci 15 menit setelah 5 kali login gagal (`AUTH-005`, header `Retry-After`)
+- Pemakaian ulang refresh token yang sudah dirotasi mencabut semua sesi user
+- Migrasi 006: `users.failed_login_attempts`, `users.locked_until`, `users.must_change_password`, tabel `sessions`
+- Env baru: `JWT_SECRET` (wajib) dan `AUTH_*` (lihat README)
+
+### Changed
+- Semua response memakai envelope `{status, code, message, data}` dengan kode berformat `<MODUL>-<NNN>`
+  (mis. `AUTH-000` sukses, `AUTH-001` kredensial salah, `GEN-006` validasi gagal)
+- Body request dibatasi 1 MiB dan hanya menerima satu objek JSON
+- `InitHTTPDependency` dan `usecase.NewUsecase` kini mengembalikan error (config auth tidak valid menghentikan start)
+
 ## [0.4.0] - 2026-12-22
 
 ### Added

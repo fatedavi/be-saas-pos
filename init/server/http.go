@@ -22,7 +22,9 @@ func RunHTTPServer(ctx context.Context, cfg config.Main, repo modules.Modules) (
 	mux.HandleFunc("GET /health", healthHandler)
 	mux.HandleFunc("GET /healthz", healthHandler) // dipakai HEALTHCHECK Docker
 
-	dependency.InitHTTPDependency(mux, repo, cfg)
+	if err := dependency.InitHTTPDependency(mux, repo, cfg); err != nil {
+		return nil, err
+	}
 
 	// Middlewares run outside-in: APM -> recovery -> access log -> mux
 	var handler http.Handler = mux
@@ -63,7 +65,9 @@ func recoveryMiddleware(next http.Handler) http.Handler {
 				slog.Error("panic happened",
 					"panic_message", p,
 					"panic_stacktrace", newLineRegex.ReplaceAllString(string(debug.Stack()), " "))
-				http.Error(w, `{"message":"server error happened"}`, http.StatusInternalServerError)
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusInternalServerError)
+				_, _ = w.Write([]byte(`{"status":"error","code":"GEN-008","message":"Internal server error","data":null}`))
 			}
 		}()
 		next.ServeHTTP(w, r)
