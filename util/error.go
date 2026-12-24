@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // Sentinel errors. Usecases return these; handlers map them to transport codes.
@@ -15,7 +16,35 @@ var (
 	ErrDuplicateEntry       = errors.New("duplicate entry")
 	ErrFeatureUnimplemented = errors.New("feature is incomplete")
 	ErrTableNotFound        = errors.New("database table not found")
+
+	// Auth.
+	ErrUnauthenticated    = errors.New("unauthenticated")
+	ErrInvalidCredentials = errors.New("invalid credentials")
+	ErrRefreshInvalid     = errors.New("refresh token invalid")
+	ErrMerchantSuspended  = errors.New("merchant suspended")
+	ErrAccountLocked      = errors.New("account temporarily locked")
 )
+
+// FieldError menjelaskan satu field yang gagal validasi.
+type FieldError struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+}
+
+// ValidationError dikembalikan usecase/handler bila input tidak lolos validasi.
+type ValidationError struct {
+	Errors []FieldError
+}
+
+func (e *ValidationError) Error() string { return "validation failed" }
+
+// LockedError membawa sisa waktu kunci akun; cocok dengan errors.Is(err, ErrAccountLocked).
+type LockedError struct {
+	RetryAfter time.Duration
+}
+
+func (e *LockedError) Error() string        { return ErrAccountLocked.Error() }
+func (e *LockedError) Is(target error) bool { return target == ErrAccountLocked }
 
 // HandleError converts raw database errors into sentinel errors.
 func HandleError(err error) error {

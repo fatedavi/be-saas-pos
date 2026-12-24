@@ -5,12 +5,16 @@ import (
 )
 
 type handler struct {
-	usecase Usecase
+	usecase      Usecase
+	cookieSecure bool
 }
 
-func NewHandler(usecase Usecase) *handler {
+// NewHandler membuat handler HTTP. cookieSecure mengatur atribut Secure pada
+// cookie refresh token (false hanya untuk dev lewat HTTP biasa).
+func NewHandler(usecase Usecase, cookieSecure bool) *handler {
 	return &handler{
-		usecase: usecase,
+		usecase:      usecase,
+		cookieSecure: cookieSecure,
 	}
 }
 
@@ -20,4 +24,7 @@ func NewHandler(usecase Usecase) *handler {
 //	mux.HandleFunc("GET /api/v1/something/{id}", h.GetSomething)
 //	mux.HandleFunc("POST /api/v1/something", h.CreateSomething)
 func (h *handler) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/v1/auth/login", h.Login)
+	mux.HandleFunc("POST /api/v1/auth/refresh", h.Refresh)
+	mux.HandleFunc("POST /api/v1/auth/logout", h.requireAuth(h.Logout))
 }

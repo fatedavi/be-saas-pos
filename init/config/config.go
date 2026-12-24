@@ -2,6 +2,7 @@ package config
 
 import (
 	"log/slog"
+	"time"
 
 	"github.com/joho/godotenv"
 
@@ -12,6 +13,17 @@ type Main struct {
 	HttpServer httpServer
 	Log        log
 	DbConfig   Database
+	Auth       Auth
+}
+
+// Auth menampung pengaturan login dan sesi.
+type Auth struct {
+	JWTSecret           string        // wajib, minimal 32 karakter
+	AccessTokenTTL      time.Duration // umur access token
+	RefreshTokenTTL     time.Duration // umur refresh token (cookie)
+	MaxFailedAttempts   int           // percobaan gagal sebelum akun dikunci
+	LockDuration        time.Duration // lama akun dikunci
+	RefreshCookieSecure bool          // false hanya untuk dev lewat HTTP biasa
 }
 
 type httpServer struct {
@@ -54,6 +66,14 @@ func Load() *Main {
 			Password:   util.GetEnv("DB_PASSWORD", "postgres"),
 			DbName:     util.GetEnv("DB_NAME", "kasora_db"),
 			SslMode:    util.GetEnv("DB_SSL_MODE", "disable"),
+		},
+		Auth: Auth{
+			JWTSecret:           util.GetEnv("JWT_SECRET", ""),
+			AccessTokenTTL:      util.GetEnv("AUTH_ACCESS_TOKEN_TTL", 15*time.Minute),
+			RefreshTokenTTL:     util.GetEnv("AUTH_REFRESH_TOKEN_TTL", 168*time.Hour),
+			MaxFailedAttempts:   util.GetEnv("AUTH_MAX_FAILED_ATTEMPTS", 5),
+			LockDuration:        util.GetEnv("AUTH_LOCK_DURATION", 15*time.Minute),
+			RefreshCookieSecure: util.GetEnv("AUTH_COOKIE_SECURE", true),
 		},
 	}
 }

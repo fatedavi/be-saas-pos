@@ -3,9 +3,11 @@ module github.com/fatedavi/be-saas-pos
 go 1.25.4
 
 require (
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/joho/godotenv v1.5.1
 	github.com/lib/pq v1.10.9
 	go.elastic.co/apm/module/apmhttp/v2 v2.7.2
+	golang.org/x/crypto v0.47.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 )
 
