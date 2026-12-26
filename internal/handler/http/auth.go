@@ -12,6 +12,7 @@ import (
 )
 
 const (
+	roleSuperadmin    = "superadmin"
 	refreshCookieName = "refresh_token"
 	refreshCookiePath = "/api/v1/auth"
 )
@@ -59,7 +60,7 @@ func (h *handler) Refresh(w http.ResponseWriter, r *http.Request) {
 
 // Logout: POST /api/v1/auth/logout (butuh access token)
 func (h *handler) Logout(w http.ResponseWriter, r *http.Request) {
-	claims, _ := r.Context().Value(ctxKey{}).(util.AccessClaims)
+	claims := claimsFrom(r)
 	token := ""
 	if c, err := r.Cookie(refreshCookieName); err == nil {
 		token = c.Value
@@ -89,6 +90,22 @@ func (h *handler) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 		}
 		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, claims)))
 	}
+}
+
+// requireRole seperti requireAuth, tetapi juga menolak (403, GEN-003) user dengan role lain.
+func (h *handler) requireRole(role string, next http.HandlerFunc) http.HandlerFunc {
+	return h.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		if claimsFrom(r).Role != role {
+			writeError(w, util.ErrForbidden)
+			return
+		}
+		next(w, r)
+	})
+}
+
+func claimsFrom(r *http.Request) util.AccessClaims {
+	claims, _ := r.Context().Value(ctxKey{}).(util.AccessClaims)
+	return claims
 }
 
 func (h *handler) setRefreshCookie(w http.ResponseWriter, value string, expires time.Time) {

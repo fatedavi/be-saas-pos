@@ -27,4 +27,11 @@ func (h *handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/login", h.Login)
 	mux.HandleFunc("POST /api/v1/auth/refresh", h.Refresh)
 	mux.HandleFunc("POST /api/v1/auth/logout", h.requireAuth(h.Logout))
+
+	// Platform: hanya superadmin.
+	mux.HandleFunc("POST /api/v1/platform/merchants", h.requireRole(roleSuperadmin, h.CreateMerchant))
+	mux.HandleFunc("GET /api/v1/platform/merchants", h.requireRole(roleSuperadmin, h.ListMerchants))
+	mux.HandleFunc("GET /api/v1/platform/merchants/{merchantId}", h.requireRole(roleSuperadmin, h.GetMerchant))
+	mux.HandleFunc("PUT /api/v1/platform/merchants/{merchantId}", h.requireRole(roleSuperadmin, h.UpdateMerchant))
+	mux.HandleFunc("DELETE /api/v1/platform/merchants/{merchantId}", h.requireRole(roleSuperadmin, h.DeactivateMerchant))
 }

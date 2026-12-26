@@ -13,10 +13,34 @@ import (
 	"github.com/fatedavi/be-saas-pos/util"
 )
 
+// fakeUsecase menanam Usecase (nil) sehingga method yang tidak dipakai test akan panic bila terpanggil.
 type fakeUsecase struct {
+	Usecase
 	loginFn   func(entity.LoginReq) (entity.AuthSession, error)
 	refreshFn func(string) (entity.AuthSession, error)
 	logoutFn  func(userID, token string) error
+
+	createMerchantFn func(actor util.AccessClaims, req entity.CreateMerchantReq) (entity.CreateMerchantResult, error)
+	listMerchantsFn  func(req entity.ListMerchantsReq) (entity.PlatformMerchantPage, error)
+	getMerchantFn    func(id string) (entity.PlatformMerchant, error)
+	updateMerchantFn func(id string, req entity.UpdateMerchantReq) (entity.PlatformMerchant, error)
+	deactivateFn     func(id string) error
+}
+
+func (f fakeUsecase) CreateMerchant(_ context.Context, a util.AccessClaims, r entity.CreateMerchantReq) (entity.CreateMerchantResult, error) {
+	return f.createMerchantFn(a, r)
+}
+func (f fakeUsecase) ListMerchants(_ context.Context, _ util.AccessClaims, r entity.ListMerchantsReq) (entity.PlatformMerchantPage, error) {
+	return f.listMerchantsFn(r)
+}
+func (f fakeUsecase) GetMerchant(_ context.Context, _ util.AccessClaims, id string) (entity.PlatformMerchant, error) {
+	return f.getMerchantFn(id)
+}
+func (f fakeUsecase) UpdateMerchant(_ context.Context, _ util.AccessClaims, id string, r entity.UpdateMerchantReq) (entity.PlatformMerchant, error) {
+	return f.updateMerchantFn(id, r)
+}
+func (f fakeUsecase) DeactivateMerchant(_ context.Context, _ util.AccessClaims, id string) error {
+	return f.deactivateFn(id)
 }
 
 func (f fakeUsecase) Login(_ context.Context, r entity.LoginReq) (entity.AuthSession, error) {
@@ -27,8 +51,13 @@ func (f fakeUsecase) Refresh(_ context.Context, t string, _ entity.ClientMeta) (
 }
 func (f fakeUsecase) Logout(_ context.Context, u, t string) error { return f.logoutFn(u, t) }
 func (f fakeUsecase) ParseAccessToken(token string) (util.AccessClaims, error) {
-	if token == "good" {
+	switch token {
+	case "good":
 		return util.AccessClaims{UserID: "u1"}, nil
+	case "admin":
+		return util.AccessClaims{UserID: "root", Role: "superadmin"}, nil
+	case "cashier":
+		return util.AccessClaims{UserID: "u9", MerchantID: "m1", Role: "cashier"}, nil
 	}
 	return util.AccessClaims{}, util.ErrUnauthenticated
 }

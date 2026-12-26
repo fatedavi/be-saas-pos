@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math/big"
 	"strings"
 
 	"golang.org/x/crypto/argon2"
@@ -74,4 +75,21 @@ func VerifyPassword(password, encoded string) (bool, error) {
 	}
 	got := argon2.IDKey([]byte(password), salt, time, memory, threads, uint32(len(want))) // #nosec G115 -- panjang dibatasi 16..128 di atas
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
+}
+
+// passwordAlphabet membuang karakter yang mudah tertukar (0/O, 1/l/I).
+const passwordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
+
+// RandomPassword membuat password acak sepanjang n karakter (untuk password sementara).
+func RandomPassword(n int) (string, error) {
+	max := big.NewInt(int64(len(passwordAlphabet)))
+	out := make([]byte, n)
+	for i := range out {
+		idx, err := rand.Int(rand.Reader, max)
+		if err != nil {
+			return "", fmt.Errorf("generate password: %w", err)
+		}
+		out[i] = passwordAlphabet[idx.Int64()]
+	}
+	return string(out), nil
 }

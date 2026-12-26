@@ -3,6 +3,18 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versi mengikuti [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-26
+
+### Added
+- PSPDI-20: CRUD merchant untuk superadmin: `POST/GET /api/v1/platform/merchants`,
+  `GET/PUT/DELETE /api/v1/platform/merchants/{merchantId}` (DELETE = nonaktifkan, soft delete)
+- Membuat merchant sekaligus akun owner pertama dalam satu transaksi; password sementara tampil sekali (`mustChangePassword`)
+- Validasi slug: huruf kecil, angka, tanda hubung, tanpa spasi, 3-50 karakter, unik (duplikat `409 PLT-001`), tidak bisa diubah setelah dibuat
+- Menonaktifkan merchant mencabut semua refresh token user-nya dan memblokir login (`AUTH-003`)
+- Superadmin pertama dibuat dari `SUPERADMIN_EMAIL`/`SUPERADMIN_PASSWORD` saat app start bila belum ada
+- Migrasi 007: CHECK format `slug`, format `queue_prefix`, dan konsistensi cabang/merchant pusat
+- Koleksi Postman `docs/postman/KASORA.postman_collection.json` dengan contoh request dan response; aturan memperbaruinya ada di `CLAUDE.md`
+
 ## [0.5.0] - 2026-12-24
 
 ### Added

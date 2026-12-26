@@ -10,6 +10,7 @@ import (
 	"github.com/fatedavi/be-saas-pos/init/modules"
 	"github.com/fatedavi/be-saas-pos/init/modules/db"
 	"github.com/fatedavi/be-saas-pos/init/server"
+	"github.com/fatedavi/be-saas-pos/internal/dependency"
 	"github.com/fatedavi/be-saas-pos/util"
 )
 
@@ -33,6 +34,11 @@ func runServer() {
 	modules := initServiceModules(*cfg)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+
+	if err := dependency.BootstrapSuperadmin(ctx, *modules, *cfg); err != nil {
+		slog.Error("failed to bootstrap superadmin", "error", err)
+		return
+	}
 
 	httpServer, err := server.RunHTTPServer(ctx, *cfg, *modules)
 	if err != nil {

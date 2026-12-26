@@ -39,3 +39,26 @@ type authRepository interface {
 	RevokeSession(ctx context.Context, sessionID string) error
 	RevokeAllUserSessions(ctx context.Context, userID string) error
 }
+
+// merchantRepository menyimpan merchant beserta akun owner-nya (khusus superadmin).
+type merchantRepository interface {
+	// PlanExists true bila plan ada dan aktif.
+	PlanExists(ctx context.Context, planID int) (bool, error)
+	// CreateMerchantWithOwner membuat merchant dan akun owner dalam satu transaksi.
+	// Mengembalikan util.ErrSlugExists atau util.ErrEmailExists bila bentrok, dan
+	// *util.ValidationError bila plan/template/merchant pusat tidak ada.
+	CreateMerchantWithOwner(ctx context.Context, m entity.NewMerchant) (entity.PlatformMerchant, entity.OwnerInfo, error)
+	// GetPlatformMerchant mengembalikan util.ErrResourceNotFound bila tidak ada.
+	GetPlatformMerchant(ctx context.Context, merchantID string) (entity.PlatformMerchant, error)
+	ListPlatformMerchants(ctx context.Context, req entity.ListMerchantsReq) ([]entity.PlatformMerchant, int, error)
+	// UpdateMerchant menulis kolom yang boleh diubah. Bila IsActive false, semua sesi
+	// user merchant itu dicabut dalam transaksi yang sama.
+	UpdateMerchant(ctx context.Context, actorID string, m entity.PlatformMerchant) (entity.PlatformMerchant, error)
+}
+
+// superadminRepository dipakai untuk membuat superadmin pertama saat app start.
+type superadminRepository interface {
+	// CreateSuperadminIfNone membuat superadmin hanya bila belum ada satu pun.
+	// Mengembalikan true bila baris dibuat.
+	CreateSuperadminIfNone(ctx context.Context, s entity.NewSuperadmin) (bool, error)
+}

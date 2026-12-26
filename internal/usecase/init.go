@@ -9,10 +9,11 @@ import (
 )
 
 type usecase struct {
-	config config.Main
-	auth   authRepository
-	tokens *util.TokenManager
-	now    func() time.Time
+	config    config.Main
+	auth      authRepository
+	merchants merchantRepository
+	tokens    *util.TokenManager
+	now       func() time.Time
 	// dummyHash dipakai untuk menyamakan waktu respons saat email tidak ditemukan,
 	// agar penyerang tidak bisa menebak email terdaftar dari kecepatan respons.
 	dummyHash string
@@ -20,7 +21,7 @@ type usecase struct {
 
 // NewUsecase builds the usecase used by the HTTP handler.
 // Add each repository as an explicit parameter; no DI framework.
-func NewUsecase(config config.Main, auth authRepository) (usecase, error) {
+func NewUsecase(config config.Main, auth authRepository, merchants merchantRepository) (usecase, error) {
 	tokens, err := util.NewTokenManager(config.Auth.JWTSecret, config.Auth.AccessTokenTTL)
 	if err != nil {
 		return usecase{}, fmt.Errorf("init token manager: %w", err)
@@ -32,6 +33,7 @@ func NewUsecase(config config.Main, auth authRepository) (usecase, error) {
 	return usecase{
 		config:    config,
 		auth:      auth,
+		merchants: merchants,
 		tokens:    tokens,
 		now:       time.Now,
 		dummyHash: dummy,

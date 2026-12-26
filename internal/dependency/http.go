@@ -1,7 +1,9 @@
 package dependency
 
 import (
+	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 
 	"github.com/fatedavi/be-saas-pos/init/config"
@@ -17,13 +19,27 @@ import (
 // internal/usecase/common.go, and pass it to usecase.NewUsecase here.
 func InitHTTPDependency(mux *http.ServeMux, modules modules.Modules, cfg config.Main) error {
 	authRepository := db.NewAuthRepository(modules.DB)
+	merchantRepository := db.NewMerchantRepository(modules.DB)
 
-	usecaseInstance, err := usecase.NewUsecase(cfg, authRepository)
+	usecaseInstance, err := usecase.NewUsecase(cfg, authRepository, merchantRepository)
 	if err != nil {
 		return fmt.Errorf("init usecase: %w", err)
 	}
 
 	httpHandler := http_handler.NewHandler(usecaseInstance, cfg.Auth.RefreshCookieSecure)
 	httpHandler.RegisterRoutes(mux)
+	return nil
+}
+
+// BootstrapSuperadmin membuat superadmin pertama dari SUPERADMIN_EMAIL/SUPERADMIN_PASSWORD
+// bila belum ada superadmin. Dipanggil sekali saat app start.
+func BootstrapSuperadmin(ctx context.Context, modules modules.Modules, cfg config.Main) error {
+	created, err := usecase.EnsureSuperadmin(ctx, cfg.Superadmin, db.NewMerchantRepository(modules.DB))
+	if err != nil {
+		return fmt.Errorf("bootstrap superadmin: %w", err)
+	}
+	if created {
+		slog.Info("superadmin created from environment; remove SUPERADMIN_PASSWORD from the environment now")
+	}
 	return nil
 }

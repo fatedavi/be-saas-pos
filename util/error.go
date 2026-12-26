@@ -23,6 +23,11 @@ var (
 	ErrRefreshInvalid     = errors.New("refresh token invalid")
 	ErrMerchantSuspended  = errors.New("merchant suspended")
 	ErrAccountLocked      = errors.New("account temporarily locked")
+	ErrForbidden          = errors.New("forbidden")
+
+	// Merchant / user.
+	ErrSlugExists  = errors.New("slug already in use")
+	ErrEmailExists = errors.New("email already registered")
 )
 
 // FieldError menjelaskan satu field yang gagal validasi.

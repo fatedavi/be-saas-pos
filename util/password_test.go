@@ -50,3 +50,25 @@ func TestVerifyPasswordRejectsMalformedHash(t *testing.T) {
 		}
 	}
 }
+
+func TestRandomPassword(t *testing.T) {
+	seen := map[string]bool{}
+	for i := 0; i < 50; i++ {
+		p, err := RandomPassword(16)
+		if err != nil || len(p) != 16 {
+			t.Fatalf("len/err: %q %v", p, err)
+		}
+		for _, c := range p {
+			if !strings.ContainsRune(passwordAlphabet, c) {
+				t.Fatalf("char %q outside alphabet", c)
+			}
+		}
+		if seen[p] {
+			t.Fatal("duplicate password")
+		}
+		seen[p] = true
+	}
+	if strings.ContainsAny(passwordAlphabet, "0O1lI") {
+		t.Fatal("ambiguous characters must be excluded")
+	}
+}

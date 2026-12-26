@@ -10,7 +10,8 @@ Backend SaaS POS (Point of Sale) multi-merchant.
 ## Status
 
 Fase 1: inisialisasi project, database lokal, dan migrasi semua tabel.
-Endpoint yang sudah ada: `/health`, `POST /api/v1/auth/login`, `/auth/refresh`, `/auth/logout`.
+Endpoint yang sudah ada: `/health`, `/api/v1/auth/{login,refresh,logout}`, dan CRUD merchant untuk superadmin (`/api/v1/platform/merchants`).
+Koleksi Postman (request + contoh response): `docs/postman/KASORA.postman_collection.json`, tinggal di-import.
 Daftar endpoint yang direncanakan ada di `docs/api-endpoints.md` (draf).
 Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
 
@@ -97,6 +98,15 @@ Dibaca dari environment atau `.env` (contoh: `.env.example`).
 | `AUTH_MAX_FAILED_ATTEMPTS` | `5` | Login gagal berturut-turut sebelum akun dikunci |
 | `AUTH_LOCK_DURATION` | `15m` | Lama akun dikunci |
 | `AUTH_COOKIE_SECURE` | `true` | Atribut `Secure` cookie refresh; `false` hanya untuk dev lewat HTTP |
+| `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` | kosong | Membuat superadmin pertama saat start bila belum ada (password min. 12 karakter). Hapus password dari env setelahnya |
+| `SUPERADMIN_NAME` | `Super Admin` | Nama superadmin pertama |
+
+## Postman
+
+Import `docs/postman/KASORA.postman_collection.json` ke Postman. Variabel koleksi: `baseUrl` (default `http://localhost:8000`),
+`accessToken` (diisi otomatis oleh **Auth > Login**), dan `merchantId` (diisi otomatis oleh **Create merchant**).
+Untuk dev lewat HTTP biasa set `AUTH_COOKIE_SECURE=false` agar cookie refresh dikirim.
+Setiap endpoint baru wajib ditambahkan ke koleksi ini (lihat `CLAUDE.md`).
 
 ## Struktur
 
