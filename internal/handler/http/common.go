@@ -24,15 +24,24 @@ type Usecase interface {
 	Refresh(ctx context.Context, refreshToken string, meta entity.ClientMeta) (entity.AuthSession, error)
 	Logout(ctx context.Context, userID, refreshToken string) error
 	ParseAccessToken(token string) (util.AccessClaims, error)
+
+	// Platform (khusus superadmin).
+	CreateMerchant(ctx context.Context, actor util.AccessClaims, req entity.CreateMerchantReq) (entity.CreateMerchantResult, error)
+	ListMerchants(ctx context.Context, actor util.AccessClaims, req entity.ListMerchantsReq) (entity.PlatformMerchantPage, error)
+	GetMerchant(ctx context.Context, actor util.AccessClaims, merchantID string) (entity.PlatformMerchant, error)
+	UpdateMerchant(ctx context.Context, actor util.AccessClaims, merchantID string, req entity.UpdateMerchantReq) (entity.PlatformMerchant, error)
+	DeactivateMerchant(ctx context.Context, actor util.AccessClaims, merchantID string) error
 }
 
 // Kode response berformat <MODUL>-<NNN>. <MODUL>-000 berarti sukses.
 // Katalog lengkap ada di docs/api-endpoints.md bagian 1.4.
 const (
-	codeAuthOK = "AUTH-000"
+	codeAuthOK     = "AUTH-000"
+	codePlatformOK = "PLT-000"
 
 	codeBadRequest      = "GEN-001"
 	codeUnauthenticated = "GEN-002"
+	codeForbidden       = "GEN-003"
 	codeNotFound        = "GEN-004"
 	codeConflict        = "GEN-005"
 	codeValidation      = "GEN-006"
@@ -42,6 +51,8 @@ const (
 	codeRefreshInvalid    = "AUTH-002"
 	codeMerchantSuspended = "AUTH-003"
 	codeAccountLocked     = "AUTH-005"
+	codeSlugExists        = "PLT-001"
+	codeEmailExists       = "USR-001"
 
 	maxBodyBytes = 1 << 20
 )
@@ -109,6 +120,12 @@ func writeError(w http.ResponseWriter, err error) {
 		writeFailure(w, http.StatusUnauthorized, codeRefreshInvalid, "Session is no longer valid, please log in again", nil)
 	case errors.Is(err, util.ErrMerchantSuspended):
 		writeFailure(w, http.StatusForbidden, codeMerchantSuspended, "Merchant is suspended", nil)
+	case errors.Is(err, util.ErrForbidden):
+		writeFailure(w, http.StatusForbidden, codeForbidden, "You do not have access to this resource", nil)
+	case errors.Is(err, util.ErrSlugExists):
+		writeFailure(w, http.StatusConflict, codeSlugExists, "Slug is already in use", nil)
+	case errors.Is(err, util.ErrEmailExists):
+		writeFailure(w, http.StatusConflict, codeEmailExists, "Email is already registered", nil)
 	case errors.Is(err, util.ErrUnauthenticated):
 		writeFailure(w, http.StatusUnauthorized, codeUnauthenticated, "Authentication required", nil)
 	case errors.Is(err, util.ErrResourceNotFound):

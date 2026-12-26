@@ -14,6 +14,15 @@ type Main struct {
 	Log        log
 	DbConfig   Database
 	Auth       Auth
+	Superadmin Superadmin
+}
+
+// Superadmin dipakai untuk membuat superadmin pertama saat app start (opsional).
+// Dibuat hanya bila belum ada superadmin. Hapus password dari env setelah itu.
+type Superadmin struct {
+	Name     string
+	Email    string
+	Password string
 }
 
 // Auth menampung pengaturan login dan sesi.
@@ -74,6 +83,11 @@ func Load() *Main {
 			MaxFailedAttempts:   util.GetEnv("AUTH_MAX_FAILED_ATTEMPTS", 5),
 			LockDuration:        util.GetEnv("AUTH_LOCK_DURATION", 15*time.Minute),
 			RefreshCookieSecure: util.GetEnv("AUTH_COOKIE_SECURE", true),
+		},
+		Superadmin: Superadmin{
+			Name:     util.GetEnv("SUPERADMIN_NAME", "Super Admin"),
+			Email:    util.GetEnv("SUPERADMIN_EMAIL", ""),
+			Password: util.GetEnv("SUPERADMIN_PASSWORD", ""),
 		},
 	}
 }

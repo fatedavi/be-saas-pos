@@ -144,7 +144,7 @@ func newTestUsecase(t *testing.T, merchantStatus string) (usecase, *fakeAuthRepo
 	u, err := NewUsecase(config.Main{Auth: config.Auth{
 		JWTSecret: "0123456789abcdef0123456789abcdef", AccessTokenTTL: 15 * time.Minute,
 		RefreshTokenTTL: 24 * time.Hour, MaxFailedAttempts: 5, LockDuration: 15 * time.Minute,
-	}}, repo)
+	}}, repo, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func login(u usecase, email, password string) (entity.AuthSession, error) {
 }
 
 func TestNewUsecaseRejectsMissingSecret(t *testing.T) {
-	if _, err := NewUsecase(config.Main{}, &fakeAuthRepo{}); err == nil {
+	if _, err := NewUsecase(config.Main{}, &fakeAuthRepo{}, nil); err == nil {
 		t.Fatal("empty JWT secret must fail fast")
 	}
 }
