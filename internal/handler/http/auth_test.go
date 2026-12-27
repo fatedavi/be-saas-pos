@@ -25,6 +25,15 @@ type fakeUsecase struct {
 	getMerchantFn    func(id string) (entity.PlatformMerchant, error)
 	updateMerchantFn func(id string, req entity.UpdateMerchantReq) (entity.PlatformMerchant, error)
 	deactivateFn     func(id string) error
+	changePwFn       func(actor util.AccessClaims, req entity.ChangePasswordReq) (entity.AuthSession, error)
+	statusesFn       func() (entity.MerchantStatusList, error)
+}
+
+func (f fakeUsecase) ChangePassword(_ context.Context, a util.AccessClaims, r entity.ChangePasswordReq, _ entity.ClientMeta) (entity.AuthSession, error) {
+	return f.changePwFn(a, r)
+}
+func (f fakeUsecase) ListMerchantStatuses(context.Context, util.AccessClaims) (entity.MerchantStatusList, error) {
+	return f.statusesFn()
 }
 
 func (f fakeUsecase) CreateMerchant(_ context.Context, a util.AccessClaims, r entity.CreateMerchantReq) (entity.CreateMerchantResult, error) {
@@ -56,6 +65,8 @@ func (f fakeUsecase) ParseAccessToken(token string) (util.AccessClaims, error) {
 		return util.AccessClaims{UserID: "u1"}, nil
 	case "admin":
 		return util.AccessClaims{UserID: "root", Role: "superadmin"}, nil
+	case "mustchange":
+		return util.AccessClaims{UserID: "u1", MerchantID: "m1", Role: "owner", MustChangePassword: true}, nil
 	case "cashier":
 		return util.AccessClaims{UserID: "u9", MerchantID: "m1", Role: "cashier"}, nil
 	}

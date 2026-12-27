@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/fatedavi/be-saas-pos/internal/entity"
 	"github.com/fatedavi/be-saas-pos/util"
@@ -156,5 +157,111 @@ func TestMerchantByIDEndpoints(t *testing.T) {
 	rec = do(mux, "PUT", "/api/v1/platform/merchants/"+merchantID, `{"planId":2}`, adminAuth)
 	if rec.Code != 400 {
 		t.Fatalf("planId is not editable here: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestMustChangePasswordBlocksEverythingExceptChangeAndLogout(t *testing.T) {
+	hdr := map[string]string{"Authorization": "Bearer mustchange"}
+	called := false
+	mux := newMux(fakeUsecase{
+		logoutFn: func(string, string) error { called = true; return nil },
+		changePwFn: func(util.AccessClaims, entity.ChangePasswordReq) (entity.AuthSession, error) {
+			called = true
+			return entity.AuthSession{}, nil
+		},
+	})
+
+	// Semua endpoint yang dilindungi (termasuk milik superadmin) menjawab 403 AUTH-006 sebelum usecase jalan.
+	for _, rt := range []struct{ method, path string }{
+		{"GET", "/api/v1/platform/merchants"},
+		{"POST", "/api/v1/platform/merchants"},
+		{"GET", "/api/v1/platform/merchant-statuses"},
+		{"DELETE", "/api/v1/platform/merchants/" + merchantID},
+	} {
+		called = false
+		rec := do(mux, rt.method, rt.path, `{}`, hdr)
+		e := decode(t, rec)
+		if rec.Code != 403 || e.Code != "AUTH-006" || called {
+			t.Errorf("%s %s: %d %s", rt.method, rt.path, rec.Code, rec.Body)
+		}
+	}
+
+	// change-password dan logout tetap boleh.
+	rec := do(mux, "POST", "/api/v1/auth/logout", "", hdr)
+	if rec.Code != 200 {
+		t.Errorf("logout must stay allowed: %d %s", rec.Code, rec.Body)
+	}
+	body := `{"currentPassword":"a","newPassword":"b","newPasswordConfirmation":"b"}`
+	rec = do(mux, "POST", "/api/v1/auth/change-password", body, hdr)
+	if rec.Code != 200 {
+		t.Errorf("change-password must stay allowed: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestChangePasswordEndpoint(t *testing.T) {
+	var got entity.ChangePasswordReq
+	var actor util.AccessClaims
+	exp := time.Now().Add(24 * time.Hour)
+	mux := newMux(fakeUsecase{changePwFn: func(a util.AccessClaims, r entity.ChangePasswordReq) (entity.AuthSession, error) {
+		actor, got = a, r
+		return entity.AuthSession{AccessToken: "jwt-baru", TokenType: "Bearer", ExpiresIn: 900, RefreshToken: "refresh-baru", RefreshExpiresAt: exp,
+			Menus: []entity.Menu{}, Outlets: []entity.OutletInfo{}}, nil
+	}})
+	body := `{"currentPassword":"lama","newPassword":"baru-baru-baru","newPasswordConfirmation":"baru-baru-baru"}`
+
+	if rec := do(mux, "POST", "/api/v1/auth/change-password", body, nil); rec.Code != 401 {
+		t.Fatalf("needs a token: %d", rec.Code)
+	}
+	rec := do(mux, "POST", "/api/v1/auth/change-password", body, map[string]string{"Authorization": "Bearer good"})
+	e := decode(t, rec)
+	if rec.Code != 200 || e.Code != "AUTH-000" || actor.UserID != "u1" || got.NewPassword != "baru-baru-baru" {
+		t.Fatalf("%d %s actor=%+v got=%+v", rec.Code, rec.Body, actor, got)
+	}
+	var data map[string]any
+	_ = json.Unmarshal(e.Data, &data)
+	if data["accessToken"] != "jwt-baru" {
+		t.Fatalf("new session expected in data: %v", data)
+	}
+	if c := refreshCookie(rec); c == nil || c.Value != "refresh-baru" || !c.HttpOnly {
+		t.Fatalf("new refresh cookie expected: %+v", c)
+	}
+	if strings.Contains(rec.Body.String(), "lama") || strings.Contains(rec.Body.String(), "refresh-baru") {
+		t.Fatal("passwords and refresh token must never be echoed in the body")
+	}
+
+	// Error: validasi, terkunci, bentuk body.
+	for name, c := range map[string]struct {
+		err    error
+		status int
+		code   string
+	}{
+		"validation": {&util.ValidationError{Errors: []util.FieldError{{Field: "currentPassword", Message: "is incorrect"}}}, 422, "GEN-006"},
+		"locked":     {&util.LockedError{RetryAfter: time.Minute}, 429, "AUTH-005"},
+	} {
+		m := newMux(fakeUsecase{changePwFn: func(util.AccessClaims, entity.ChangePasswordReq) (entity.AuthSession, error) {
+			return entity.AuthSession{}, c.err
+		}})
+		rec := do(m, "POST", "/api/v1/auth/change-password", body, map[string]string{"Authorization": "Bearer good"})
+		if rec.Code != c.status || decode(t, rec).Code != c.code || refreshCookie(rec) != nil {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+	rec = do(mux, "POST", "/api/v1/auth/change-password", `{"newPassword":"x","role":"admin"}`, map[string]string{"Authorization": "Bearer good"})
+	if rec.Code != 400 {
+		t.Fatalf("unknown field: %d", rec.Code)
+	}
+}
+
+func TestMerchantStatusesEndpoint(t *testing.T) {
+	mux := newMux(fakeUsecase{statusesFn: func() (entity.MerchantStatusList, error) {
+		return entity.MerchantStatusList{Items: []entity.MerchantStatus{{StatusCode: "TRIAL", Name: "Percobaan", AllowLogin: true, ShowPublic: true, SelectableOnCreate: true, SortOrder: 1}}}, nil
+	}})
+	rec := do(mux, "GET", "/api/v1/platform/merchant-statuses", "", adminAuth)
+	e := decode(t, rec)
+	if rec.Code != 200 || e.Code != "PLT-000" || !strings.Contains(string(e.Data), `"statusCode":"TRIAL"`) || !strings.Contains(string(e.Data), `"allowLogin":true`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := do(mux, "GET", "/api/v1/platform/merchant-statuses", "", map[string]string{"Authorization": "Bearer cashier"}); rec.Code != 403 {
+		t.Fatalf("only superadmin: %d", rec.Code)
 	}
 }

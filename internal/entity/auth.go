@@ -103,3 +103,10 @@ type AuthSession struct {
 	RefreshToken     string    `json:"-"`
 	RefreshExpiresAt time.Time `json:"-"`
 }
+
+// ChangePasswordReq adalah input POST /auth/change-password.
+type ChangePasswordReq struct {
+	CurrentPassword         string `json:"currentPassword"`
+	NewPassword             string `json:"newPassword"`
+	NewPasswordConfirmation string `json:"newPasswordConfirmation"`
+}

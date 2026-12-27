@@ -10,7 +10,7 @@ Backend SaaS POS (Point of Sale) multi-merchant.
 ## Status
 
 Fase 1: inisialisasi project, database lokal, dan migrasi semua tabel.
-Endpoint yang sudah ada: `/health`, `/api/v1/auth/{login,refresh,logout}`, dan CRUD merchant untuk superadmin (`/api/v1/platform/merchants`).
+Endpoint yang sudah ada: `/health`, `/api/v1/auth/{login,refresh,change-password,logout}`, serta CRUD merchant dan master status untuk superadmin (`/api/v1/platform/merchants`, `/api/v1/platform/merchant-statuses`).
 Koleksi Postman (request + contoh response): `docs/postman/KASORA.postman_collection.json`, tinggal di-import.
 Daftar endpoint yang direncanakan ada di `docs/api-endpoints.md` (draf).
 Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
@@ -95,11 +95,25 @@ Dibaca dari environment atau `.env` (contoh: `.env.example`).
 | `JWT_SECRET` | kosong | **Wajib**, min. 32 karakter. App gagal start bila kosong atau pendek |
 | `AUTH_ACCESS_TOKEN_TTL` | `15m` | Umur access token |
 | `AUTH_REFRESH_TOKEN_TTL` | `168h` | Umur refresh token (cookie `httpOnly`) |
-| `AUTH_MAX_FAILED_ATTEMPTS` | `5` | Login gagal berturut-turut sebelum akun dikunci |
-| `AUTH_LOCK_DURATION` | `15m` | Lama akun dikunci |
 | `AUTH_COOKIE_SECURE` | `true` | Atribut `Secure` cookie refresh; `false` hanya untuk dev lewat HTTP |
 | `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` | kosong | Membuat superadmin pertama saat start bila belum ada (password min. 12 karakter). Hapus password dari env setelahnya |
 | `SUPERADMIN_NAME` | `Super Admin` | Nama superadmin pertama |
+
+## Aturan validasi dan master data
+
+Nilai aturan dibaca BE dari tabel `system_configs` (baris aktif) dan di-cache 1 menit, jadi bisa diubah tanpa deploy:
+
+| `config_key` | Bawaan | Fungsi |
+|---|---|---|
+| `merchant.slug.pattern` | `^[a-z0-9]+(-[a-z0-9]+)*$` | Pola slug merchant (selalu dibatasi `a-z`, `0-9`, `-`) |
+| `merchant.slug.min_length` / `max_length` | `3` / `50` | Panjang slug |
+| `merchant.slug.reserved` | `api,admin,public,...` | Slug terlarang (dipisah koma) |
+| `password.min_length` / `max_length` | `10` / `128` | Kebijakan password baru (minimum mutlak 8) |
+| `auth.max_failed_attempts` | `5` | Login gagal sebelum akun dikunci |
+| `auth.lock_duration_minutes` | `15` | Lama akun dikunci |
+
+Nilai tidak valid diganti nilai bawaan (dengan peringatan di log). Status merchant ada di tabel `merchant_statuses`
+dengan flag `allow_login`, `show_public`, dan `selectable_on_create` yang menentukan perilaku BE.
 
 ## Postman
 

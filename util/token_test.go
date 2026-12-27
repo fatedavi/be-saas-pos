@@ -31,7 +31,7 @@ func TestNewTokenManagerRejectsWeakConfig(t *testing.T) {
 
 func TestIssueAndParse(t *testing.T) {
 	m := newTestManager(t)
-	token, err := m.Issue("user-1", "merchant-1", "owner")
+	token, err := m.Issue("user-1", "merchant-1", "owner", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,13 +46,13 @@ func TestIssueAndParse(t *testing.T) {
 
 func TestAccessTokenPayloadIsMinimal(t *testing.T) {
 	m := newTestManager(t)
-	token, _ := m.Issue("user-1", "merchant-1", "owner")
+	token, _ := m.Issue("user-1", "merchant-1", "owner", false)
 	parsed, _, err := jwt.NewParser().ParseUnverified(token, jwt.MapClaims{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := parsed.Claims.(jwt.MapClaims)
-	allowed := map[string]bool{"sub": true, "mid": true, "role": true, "jti": true, "iat": true, "exp": true}
+	allowed := map[string]bool{"sub": true, "mid": true, "role": true, "jti": true, "iat": true, "exp": true, "mcp": true}
 	for k := range got {
 		if !allowed[k] {
 			t.Errorf("unexpected claim %q in JWT payload", k)
@@ -62,7 +62,7 @@ func TestAccessTokenPayloadIsMinimal(t *testing.T) {
 
 func TestParseRejectsExpiredToken(t *testing.T) {
 	m := newTestManager(t)
-	token, _ := m.Issue("user-1", "", "superadmin")
+	token, _ := m.Issue("user-1", "", "superadmin", false)
 	m.now = func() time.Time { return time.Now().Add(16 * time.Minute) }
 	if _, err := m.Parse(token); !errors.Is(err, ErrUnauthenticated) {
 		t.Fatalf("want ErrUnauthenticated, got %v", err)
@@ -71,7 +71,7 @@ func TestParseRejectsExpiredToken(t *testing.T) {
 
 func TestParseRejectsTamperedAndForeignTokens(t *testing.T) {
 	m := newTestManager(t)
-	token, _ := m.Issue("user-1", "merchant-1", "cashier")
+	token, _ := m.Issue("user-1", "merchant-1", "cashier", false)
 
 	other, _ := NewTokenManager("ffffffffffffffffffffffffffffffff", time.Minute)
 	if _, err := other.Parse(token); err == nil {
@@ -111,5 +111,18 @@ func TestHashTokenAndRandomToken(t *testing.T) {
 	}
 	if h := HashToken(a); len(h) != 64 || h == a || h != HashToken(a) {
 		t.Fatalf("HashToken must be a stable sha256 hex: %q", h)
+	}
+}
+
+func TestMustChangePasswordClaim(t *testing.T) {
+	m := newTestManager(t)
+	token, _ := m.Issue("user-1", "merchant-1", "owner", true)
+	claims, err := m.Parse(token)
+	if err != nil || !claims.MustChangePassword {
+		t.Fatalf("claim must round-trip: %+v %v", claims, err)
+	}
+	token, _ = m.Issue("user-1", "merchant-1", "owner", false)
+	if claims, _ := m.Parse(token); claims.MustChangePassword {
+		t.Fatal("claim must be false when not required")
 	}
 }

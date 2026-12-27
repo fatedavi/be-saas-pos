@@ -11,6 +11,7 @@ type PlatformMerchant struct {
 	PlanID             int        `json:"planId"`
 	PlanName           string     `json:"planName"`
 	Status             string     `json:"status"`
+	StatusName         string     `json:"statusName"`
 	CurrentPeriodStart *time.Time `json:"currentPeriodStart"`
 	CurrentPeriodEnd   *time.Time `json:"currentPeriodEnd"`
 	TemplateID         *int       `json:"templateId"`
@@ -120,4 +121,19 @@ type NewSuperadmin struct {
 	Name         string
 	Email        string
 	PasswordHash string
+}
+
+// MerchantStatus adalah master data status merchant. Flag-nya menentukan perilaku BE.
+type MerchantStatus struct {
+	StatusCode         string `json:"statusCode"`
+	Name               string `json:"name"`
+	Description        string `json:"description"`
+	AllowLogin         bool   `json:"allowLogin"`
+	ShowPublic         bool   `json:"showPublic"`
+	SelectableOnCreate bool   `json:"selectableOnCreate"`
+	SortOrder          int    `json:"sortOrder"`
+}
+
+type MerchantStatusList struct {
+	Items []MerchantStatus `json:"items"`
 }

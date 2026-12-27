@@ -23,11 +23,14 @@ type AccessClaims struct {
 	Role       string // role
 	TokenID    string // jti
 	ExpiresAt  time.Time
+	// MustChangePassword (claim mcp) true selama user masih memakai password sementara.
+	MustChangePassword bool
 }
 
 type jwtClaims struct {
-	MerchantID string `json:"mid,omitempty"`
-	Role       string `json:"role"`
+	MerchantID         string `json:"mid,omitempty"`
+	Role               string `json:"role"`
+	MustChangePassword bool   `json:"mcp,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -52,15 +55,16 @@ func NewTokenManager(secret string, ttl time.Duration) (*TokenManager, error) {
 func (m *TokenManager) TTL() time.Duration { return m.ttl }
 
 // Issue membuat access token baru untuk user.
-func (m *TokenManager) Issue(userID, merchantID, role string) (string, error) {
+func (m *TokenManager) Issue(userID, merchantID, role string, mustChangePassword bool) (string, error) {
 	jti, err := RandomToken(16)
 	if err != nil {
 		return "", err
 	}
 	now := m.now()
 	claims := jwtClaims{
-		MerchantID: merchantID,
-		Role:       role,
+		MerchantID:         merchantID,
+		Role:               role,
+		MustChangePassword: mustChangePassword,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   userID,
 			ID:        jti,
@@ -90,6 +94,8 @@ func (m *TokenManager) Parse(token string) (AccessClaims, error) {
 		Role:       claims.Role,
 		TokenID:    claims.ID,
 		ExpiresAt:  claims.ExpiresAt.Time,
+
+		MustChangePassword: claims.MustChangePassword,
 	}, nil
 }
 

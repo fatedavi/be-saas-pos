@@ -17,7 +17,8 @@ const (
 )
 
 // Login memverifikasi email dan password, lalu membuka sesi baru.
-// Setelah config.Auth.MaxFailedAttempts kali gagal, akun dikunci selama config.Auth.LockDuration.
+// Setelah auth.max_failed_attempts kali gagal, akun dikunci selama auth.lock_duration_minutes
+// (keduanya dari system_configs).
 func (u usecase) Login(ctx context.Context, req entity.LoginReq) (entity.AuthSession, error) {
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	if err := validateLogin(email, req.Password); err != nil {
@@ -33,6 +34,7 @@ func (u usecase) Login(ctx context.Context, req entity.LoginReq) (entity.AuthSes
 		return entity.AuthSession{}, fmt.Errorf("get user by email: %w", err)
 	}
 
+	loginRule := u.rules.Login(ctx)
 	now := u.now()
 	if user.LockedUntil != nil {
 		if now.Before(*user.LockedUntil) {
@@ -51,13 +53,13 @@ func (u usecase) Login(ctx context.Context, req entity.LoginReq) (entity.AuthSes
 		return entity.AuthSession{}, fmt.Errorf("verify password for user %s: %w", user.UserID, err)
 	}
 	if !ok {
-		locked, err := u.auth.RegisterFailedLogin(ctx, user.UserID, u.config.Auth.MaxFailedAttempts, now.Add(u.config.Auth.LockDuration))
+		locked, err := u.auth.RegisterFailedLogin(ctx, user.UserID, loginRule.MaxFailedAttempts, now.Add(loginRule.LockDuration))
 		if err != nil {
 			return entity.AuthSession{}, fmt.Errorf("register failed login: %w", err)
 		}
 		if locked {
 			slog.WarnContext(ctx, "account locked after failed logins", "user_id", user.UserID)
-			return entity.AuthSession{}, &util.LockedError{RetryAfter: u.config.Auth.LockDuration}
+			return entity.AuthSession{}, &util.LockedError{RetryAfter: loginRule.LockDuration}
 		}
 		return entity.AuthSession{}, util.ErrInvalidCredentials
 	}
@@ -154,6 +156,88 @@ func (u usecase) Logout(ctx context.Context, userID, refreshToken string) error 
 	return nil
 }
 
+// ChangePassword mengganti password user yang sedang login. Password lama wajib benar
+// (salah dihitung sebagai percobaan gagal, sama seperti login). Semua sesi lama dicabut,
+// lalu sesi baru dibuka sehingga user tetap login di perangkat ini.
+func (u usecase) ChangePassword(ctx context.Context, actor util.AccessClaims, req entity.ChangePasswordReq, meta entity.ClientMeta) (entity.AuthSession, error) {
+	policy := u.rules.Password(ctx)
+	var errs []util.FieldError
+	add := func(field, msg string) { errs = append(errs, util.FieldError{Field: field, Message: msg}) }
+	switch {
+	case req.CurrentPassword == "":
+		add("currentPassword", "must not be empty")
+	case len(req.CurrentPassword) > util.MaxPasswordLength:
+		add("currentPassword", "is too long")
+	}
+	switch {
+	case len(req.NewPassword) < policy.MinLength || len(req.NewPassword) > policy.MaxLength:
+		add("newPassword", fmt.Sprintf("must be %d-%d characters", policy.MinLength, policy.MaxLength))
+	case req.NewPassword == req.CurrentPassword:
+		add("newPassword", "must be different from the current password")
+	}
+	if req.NewPasswordConfirmation != req.NewPassword {
+		add("newPasswordConfirmation", "does not match newPassword")
+	}
+	if len(errs) > 0 {
+		return entity.AuthSession{}, &util.ValidationError{Errors: errs}
+	}
+
+	user, err := u.auth.GetUserByID(ctx, actor.UserID)
+	if errors.Is(err, util.ErrResourceNotFound) {
+		return entity.AuthSession{}, util.ErrUnauthenticated // user dinonaktifkan sejak token terbit
+	}
+	if err != nil {
+		return entity.AuthSession{}, fmt.Errorf("get user: %w", err)
+	}
+
+	loginRule := u.rules.Login(ctx)
+	now := u.now()
+	if user.LockedUntil != nil {
+		if now.Before(*user.LockedUntil) {
+			return entity.AuthSession{}, &util.LockedError{RetryAfter: user.LockedUntil.Sub(now)}
+		}
+		if err := u.auth.ResetLoginFailures(ctx, user.UserID); err != nil {
+			return entity.AuthSession{}, fmt.Errorf("reset login failures: %w", err)
+		}
+	}
+	ok, err := util.VerifyPassword(req.CurrentPassword, user.PasswordHash)
+	if err != nil {
+		return entity.AuthSession{}, fmt.Errorf("verify password for user %s: %w", user.UserID, err)
+	}
+	if !ok {
+		locked, err := u.auth.RegisterFailedLogin(ctx, user.UserID, loginRule.MaxFailedAttempts, now.Add(loginRule.LockDuration))
+		if err != nil {
+			return entity.AuthSession{}, fmt.Errorf("register failed login: %w", err)
+		}
+		if locked {
+			return entity.AuthSession{}, &util.LockedError{RetryAfter: loginRule.LockDuration}
+		}
+		return entity.AuthSession{}, &util.ValidationError{Errors: []util.FieldError{{Field: "currentPassword", Message: "is incorrect"}}}
+	}
+
+	merchant, err := u.activeMerchant(ctx, user)
+	if err != nil {
+		return entity.AuthSession{}, err
+	}
+	hash, err := util.HashPassword(req.NewPassword)
+	if err != nil {
+		return entity.AuthSession{}, fmt.Errorf("hash password: %w", err)
+	}
+	if err := u.auth.UpdatePassword(ctx, user.UserID, hash); err != nil {
+		return entity.AuthSession{}, fmt.Errorf("update password: %w", err)
+	}
+
+	user.MustChangePassword = false
+	session, err := u.buildSession(ctx, user, merchant)
+	if err != nil {
+		return entity.AuthSession{}, err
+	}
+	if err := u.storeNewRefreshToken(ctx, &session, user.UserID, meta.UserAgent, meta.IPAddress, ""); err != nil {
+		return entity.AuthSession{}, err
+	}
+	return session, nil
+}
+
 // ParseAccessToken memverifikasi access token (tanpa akses database).
 func (u usecase) ParseAccessToken(token string) (util.AccessClaims, error) {
 	return u.tokens.Parse(token)
@@ -170,7 +254,12 @@ func (u usecase) activeMerchant(ctx context.Context, user entity.User) (*entity.
 	if err != nil {
 		return nil, fmt.Errorf("get merchant: %w", err)
 	}
-	if !m.IsActive || strings.EqualFold(m.Status, merchantStatusSuspended) {
+	// Perilaku status dibaca dari master data. Status tak dikenal dianggap tidak boleh login.
+	statuses, err := u.statuses.get(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load merchant statuses: %w", err)
+	}
+	if st, known := statuses.byCode[m.Status]; !m.IsActive || !known || !st.AllowLogin {
 		return nil, util.ErrMerchantSuspended
 	}
 	return &m, nil
@@ -191,7 +280,7 @@ func (u usecase) buildSession(ctx context.Context, user entity.User, merchant *e
 	if menus == nil {
 		menus = []entity.Menu{}
 	}
-	access, err := u.tokens.Issue(user.UserID, merchantID, user.RoleName)
+	access, err := u.tokens.Issue(user.UserID, merchantID, user.RoleName, user.MustChangePassword)
 	if err != nil {
 		return entity.AuthSession{}, fmt.Errorf("issue access token: %w", err)
 	}

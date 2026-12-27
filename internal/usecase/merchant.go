@@ -17,30 +17,18 @@ import (
 const (
 	roleSuperadmin = "superadmin"
 
-	slugMinLength        = 3
-	slugMaxLength        = 50
 	maxNameLength        = 255
 	initialPasswordLen   = 16
-	minSuperadminPwdLen  = 12
+	minSuperadminPwdLen  = 12 // lantai khusus superadmin, di atas aturan password.min_length
 	defaultPerPage       = 20
 	maxPerPage           = 100
-	statusTrial          = "TRIAL"
-	statusActive         = "ACTIVE"
 	defaultMerchantOrder = "-createdAt"
 )
 
 var (
-	// slug: huruf kecil dan angka dipisah tanda hubung tunggal; tanpa spasi.
-	slugPattern        = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	queuePrefixPattern = regexp.MustCompile(`^[A-Z0-9]{1,10}$`)
 	phonePattern       = regexp.MustCompile(`^\+?[0-9]{6,20}$`)
 	uuidPattern        = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-
-	// Slug dipakai di URL publik (/public/{slug}), jadi nama yang bentrok dengan jalur sistem dilarang.
-	reservedSlugs = map[string]bool{
-		"api": true, "admin": true, "public": true, "platform": true, "health": true,
-		"healthz": true, "auth": true, "static": true, "assets": true, "www": true,
-	}
 
 	allowedSorts = map[string]bool{"name": true, "-name": true, "createdAt": true, "-createdAt": true}
 )
@@ -55,6 +43,11 @@ func (u usecase) CreateMerchant(ctx context.Context, actor util.AccessClaims, re
 		return entity.CreateMerchantResult{}, err
 	}
 
+	statuses, err := u.statuses.get(ctx)
+	if err != nil {
+		return entity.CreateMerchantResult{}, fmt.Errorf("load merchant statuses: %w", err)
+	}
+
 	var errs []util.FieldError
 	add := func(field, msg string) { errs = append(errs, util.FieldError{Field: field, Message: msg}) }
 
@@ -62,7 +55,7 @@ func (u usecase) CreateMerchant(ctx context.Context, actor util.AccessClaims, re
 	if name == "" || len(name) > maxNameLength {
 		add("name", "must be 1-255 characters")
 	}
-	if msg := validateSlug(req.Slug); msg != "" {
+	if msg := u.rules.Slug(ctx).Validate(req.Slug); msg != "" {
 		add("slug", msg)
 	}
 	prefix, msg := normalizeQueuePrefix(req.QueuePrefix)
@@ -70,11 +63,12 @@ func (u usecase) CreateMerchant(ctx context.Context, actor util.AccessClaims, re
 		add("queuePrefix", msg)
 	}
 	status := strings.ToUpper(strings.TrimSpace(req.Status))
-	if status == "" {
-		status = statusTrial
+	selectable := statuses.selectableOnCreate()
+	if status == "" && len(selectable) > 0 {
+		status = selectable[0] // status pertama menurut sort_order
 	}
-	if status != statusTrial && status != statusActive {
-		add("status", "must be TRIAL or ACTIVE")
+	if !contains(selectable, status) {
+		add("status", "must be one of "+strings.Join(selectable, ", "))
 	}
 	if req.PlanID <= 0 {
 		add("planId", "is required")
@@ -189,8 +183,14 @@ func (u usecase) ListMerchants(ctx context.Context, actor util.AccessClaims, req
 		errs = append(errs, util.FieldError{Field: "sort", Message: "must be one of name, -name, createdAt, -createdAt"})
 	}
 	req.Status = strings.ToUpper(strings.TrimSpace(req.Status))
-	if req.Status != "" && !validStatus(req.Status) {
-		errs = append(errs, util.FieldError{Field: "status", Message: "must be TRIAL, ACTIVE, GRACE or SUSPENDED"})
+	if req.Status != "" {
+		statuses, err := u.statuses.get(ctx)
+		if err != nil {
+			return entity.PlatformMerchantPage{}, fmt.Errorf("load merchant statuses: %w", err)
+		}
+		if _, known := statuses.byCode[req.Status]; !known {
+			errs = append(errs, util.FieldError{Field: "status", Message: "unknown status"})
+		}
 	}
 	req.Search = strings.TrimSpace(req.Search)
 	if len(req.Search) > maxNameLength {
@@ -282,30 +282,47 @@ func (u usecase) DeactivateMerchant(ctx context.Context, actor util.AccessClaims
 	return err
 }
 
+// ListMerchantStatuses mengembalikan master status merchant (untuk dropdown dan filter).
+func (u usecase) ListMerchantStatuses(ctx context.Context, actor util.AccessClaims) (entity.MerchantStatusList, error) {
+	if err := requireSuperadmin(actor); err != nil {
+		return entity.MerchantStatusList{}, err
+	}
+	statuses, err := u.statuses.get(ctx)
+	if err != nil {
+		return entity.MerchantStatusList{}, fmt.Errorf("load merchant statuses: %w", err)
+	}
+	items := statuses.list
+	if items == nil {
+		items = []entity.MerchantStatus{}
+	}
+	return entity.MerchantStatusList{Items: items}, nil
+}
+
+// selectableOnCreate mengembalikan kode status yang boleh dipilih saat membuat merchant, urut sort_order.
+func (s statusSet) selectableOnCreate() []string {
+	var codes []string
+	for _, st := range s.list {
+		if st.SelectableOnCreate {
+			codes = append(codes, st.StatusCode)
+		}
+	}
+	return codes
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
 func requireSuperadmin(actor util.AccessClaims) error {
 	if actor.Role != roleSuperadmin {
 		return util.ErrForbidden
 	}
 	return nil
-}
-
-// validateSlug mengembalikan pesan error, atau "" bila slug valid.
-func validateSlug(slug string) string {
-	switch {
-	case slug == "":
-		return "is required"
-	case len(slug) < slugMinLength || len(slug) > slugMaxLength:
-		return "must be 3-50 characters"
-	case slug != strings.ToLower(slug):
-		return "must be lowercase"
-	case strings.ContainsAny(slug, " \t\r\n"):
-		return "must not contain spaces"
-	case !slugPattern.MatchString(slug):
-		return "may only contain lowercase letters, digits and single hyphens (not at the start or end)"
-	case reservedSlugs[slug]:
-		return "is reserved"
-	}
-	return ""
 }
 
 // normalizeQueuePrefix: nil atau "" berarti tanpa prefix. Huruf kecil diubah menjadi besar.
@@ -330,14 +347,6 @@ func validatePeriod(start, end *time.Time) string {
 	return ""
 }
 
-func validStatus(s string) bool {
-	switch s {
-	case "TRIAL", "ACTIVE", "GRACE", "SUSPENDED":
-		return true
-	}
-	return false
-}
-
 func validEmail(email string) bool {
 	at := strings.IndexByte(email, '@')
 	return email != "" && len(email) <= maxEmailLength && at > 0 && at < len(email)-1 &&
@@ -347,19 +356,21 @@ func validEmail(email string) bool {
 // EnsureSuperadmin membuat superadmin pertama dari SUPERADMIN_EMAIL/SUPERADMIN_PASSWORD
 // bila belum ada superadmin. Tidak melakukan apa pun bila env kosong atau superadmin sudah ada.
 // Password tidak pernah dicatat di log.
-func EnsureSuperadmin(ctx context.Context, cfg config.Superadmin, repo superadminRepository) (bool, error) {
+func EnsureSuperadmin(ctx context.Context, cfg config.Superadmin, repo superadminRepository, rules *Rules) (bool, error) {
 	if cfg.Email == "" && cfg.Password == "" {
 		return false, nil
 	}
 	email := strings.ToLower(strings.TrimSpace(cfg.Email))
 	name := strings.TrimSpace(cfg.Name)
+	policy := rules.Password(ctx)
+	minLen := max(policy.MinLength, minSuperadminPwdLen)
 	switch {
 	case cfg.Email == "" || cfg.Password == "":
 		return false, errors.New("SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD must be set together")
 	case !validEmail(email):
 		return false, errors.New("SUPERADMIN_EMAIL is not a valid email address")
-	case len(cfg.Password) < minSuperadminPwdLen || len(cfg.Password) > util.MaxPasswordLength:
-		return false, fmt.Errorf("SUPERADMIN_PASSWORD must be %d-%d characters", minSuperadminPwdLen, util.MaxPasswordLength)
+	case len(cfg.Password) < minLen || len(cfg.Password) > policy.MaxLength:
+		return false, fmt.Errorf("SUPERADMIN_PASSWORD must be %d-%d characters", minLen, policy.MaxLength)
 	case name == "" || len(name) > maxNameLength:
 		return false, errors.New("SUPERADMIN_NAME must be 1-255 characters")
 	}

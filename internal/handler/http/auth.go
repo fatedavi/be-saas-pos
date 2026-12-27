@@ -74,9 +74,19 @@ func (h *handler) Logout(w http.ResponseWriter, r *http.Request) {
 	writeSuccess(w, http.StatusOK, codeAuthOK, "Logout successful", nil)
 }
 
-// requireAuth menolak request tanpa access token yang sah (GEN-002) dan
-// menaruh klaimnya di context.
+// requireAuth menolak request tanpa access token yang sah (GEN-002) dan menaruh klaimnya
+// di context. User yang masih wajib mengganti password sementara ditolak (403 AUTH-006).
 func (h *handler) requireAuth(next http.HandlerFunc) http.HandlerFunc {
+	return h.authenticate(next, false)
+}
+
+// requireAuthAllowingPasswordChange sama seperti requireAuth, tetapi tetap meloloskan user
+// yang wajib mengganti password. Hanya untuk change-password dan logout.
+func (h *handler) requireAuthAllowingPasswordChange(next http.HandlerFunc) http.HandlerFunc {
+	return h.authenticate(next, true)
+}
+
+func (h *handler) authenticate(next http.HandlerFunc, allowPasswordChange bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		scheme, token, found := strings.Cut(r.Header.Get("Authorization"), " ")
 		if !found || !strings.EqualFold(scheme, "Bearer") || token == "" {
@@ -88,8 +98,30 @@ func (h *handler) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 			writeError(w, util.ErrUnauthenticated)
 			return
 		}
+		if claims.MustChangePassword && !allowPasswordChange {
+			writeError(w, util.ErrPasswordChangeRequired)
+			return
+		}
 		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, claims)))
 	}
+}
+
+// ChangePassword: POST /api/v1/auth/change-password
+func (h *handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
+	var req entity.ChangePasswordReq
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	session, err := h.usecase.ChangePassword(r.Context(), claimsFrom(r), req, entity.ClientMeta{
+		UserAgent: r.UserAgent(), IPAddress: clientIP(r),
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	h.setRefreshCookie(w, session.RefreshToken, session.RefreshExpiresAt)
+	writeSuccess(w, http.StatusOK, codeAuthOK, "Password changed", session)
 }
 
 // requireRole seperti requireAuth, tetapi juga menolak (403, GEN-003) user dengan role lain.

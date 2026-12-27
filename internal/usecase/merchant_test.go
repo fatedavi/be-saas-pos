@@ -65,7 +65,7 @@ func newMerchantUsecase(t *testing.T) (usecase, *fakeMerchantRepo) {
 			headID: {MerchantID: headID, Name: "Pusat", Slug: "pusat", PlanID: 1, Status: "ACTIVE", IsActive: true},
 		},
 	}
-	u, err := NewUsecase(config.Main{Auth: config.Auth{JWTSecret: "0123456789abcdef0123456789abcdef", AccessTokenTTL: time.Minute}}, &fakeAuthRepo{}, repo)
+	u, err := NewUsecase(config.Main{Auth: config.Auth{JWTSecret: "0123456789abcdef0123456789abcdef", AccessTokenTTL: time.Minute}}, &fakeAuthRepo{}, repo, newFakeConfig())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,12 +112,12 @@ func TestValidateSlug(t *testing.T) {
 		"public":                "reserved",
 	}
 	for _, s := range valid {
-		if msg := validateSlug(s); msg != "" {
+		if msg := defaultSlugRule().Validate(s); msg != "" {
 			t.Errorf("slug %q should be valid, got %q", s, msg)
 		}
 	}
 	for s, why := range invalid {
-		if validateSlug(s) == "" {
+		if defaultSlugRule().Validate(s) == "" {
 			t.Errorf("slug %q (%s) should be rejected", s, why)
 		}
 	}
@@ -351,11 +351,11 @@ func TestEnsureSuperadmin(t *testing.T) {
 
 	// Env kosong: tidak melakukan apa pun.
 	repo := &fakeSuperadminRepo{}
-	if created, err := EnsureSuperadmin(ctx, config.Superadmin{Name: "Root"}, repo); created || err != nil || repo.created != nil {
+	if created, err := EnsureSuperadmin(ctx, config.Superadmin{Name: "Root"}, repo, NewRules(newFakeConfig())); created || err != nil || repo.created != nil {
 		t.Fatalf("empty env must be a no-op: %v %v", created, err)
 	}
 
-	created, err := EnsureSuperadmin(ctx, good, repo)
+	created, err := EnsureSuperadmin(ctx, good, repo, NewRules(newFakeConfig()))
 	if err != nil || !created {
 		t.Fatalf("create: %v %v", created, err)
 	}
@@ -367,7 +367,7 @@ func TestEnsureSuperadmin(t *testing.T) {
 	}
 
 	// Superadmin sudah ada: tidak membuat lagi.
-	if created, err := EnsureSuperadmin(ctx, good, &fakeSuperadminRepo{exists: true}); created || err != nil {
+	if created, err := EnsureSuperadmin(ctx, good, &fakeSuperadminRepo{exists: true}, NewRules(newFakeConfig())); created || err != nil {
 		t.Fatalf("existing superadmin: %v %v", created, err)
 	}
 
@@ -379,10 +379,54 @@ func TestEnsureSuperadmin(t *testing.T) {
 		"empty name":    {Name: " ", Email: "root@kasora.test", Password: "a-long-enough-password"},
 	} {
 		repo := &fakeSuperadminRepo{}
-		if _, err := EnsureSuperadmin(ctx, cfg, repo); err == nil || repo.created != nil {
+		if _, err := EnsureSuperadmin(ctx, cfg, repo, NewRules(newFakeConfig())); err == nil || repo.created != nil {
 			t.Errorf("%s: want error and no write, got %v", name, err)
 		}
 	}
 }
 
 func ptr[T any](v T) *T { return &v }
+
+func TestCreateMerchantUsesStatusMaster(t *testing.T) {
+	u, repo := newMerchantUsecase(t)
+	res, err := u.CreateMerchant(context.Background(), admin, validCreate())
+	if err != nil || res.Merchant.Status != "TRIAL" {
+		t.Fatalf("default must be the first selectable status: %v %+v", err, res.Merchant)
+	}
+	req := validCreate()
+	req.Status = "active"
+	if _, err := u.CreateMerchant(context.Background(), admin, req); err != nil || repo.created.Status != "ACTIVE" {
+		t.Fatalf("lowercase input is normalized: %v", err)
+	}
+	for _, st := range []string{"GRACE", "SUSPENDED"} {
+		req.Status = st
+		if _, err := u.CreateMerchant(context.Background(), admin, req); !fieldsOf(err)["status"] {
+			t.Errorf("%s is not selectable on create: %v", st, err)
+		}
+	}
+}
+
+func TestCreateMerchantSlugFollowsRulesTable(t *testing.T) {
+	u, _ := newMerchantUsecase(t)
+	cfg := newFakeConfig()
+	cfg.rules = map[string]string{ruleSlugMinLength: "8", ruleSlugReserved: "krt-senopati"}
+	u.rules = NewRules(cfg)
+	for _, slug := range []string{"krt-senopati", "short"} {
+		req := validCreate()
+		req.Slug = slug
+		if _, err := u.CreateMerchant(context.Background(), admin, req); !fieldsOf(err)["slug"] {
+			t.Errorf("slug %q must be rejected by the table rules: %v", slug, err)
+		}
+	}
+}
+
+func TestListMerchantStatuses(t *testing.T) {
+	u, _ := newMerchantUsecase(t)
+	got, err := u.ListMerchantStatuses(context.Background(), admin)
+	if err != nil || len(got.Items) != 4 || got.Items[0].StatusCode != "TRIAL" {
+		t.Fatalf("%v %+v", err, got)
+	}
+	if _, err := u.ListMerchantStatuses(context.Background(), owner); !errors.Is(err, util.ErrForbidden) {
+		t.Fatalf("only superadmin: %v", err)
+	}
+}
