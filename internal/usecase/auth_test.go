@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,6 +71,11 @@ func (f *fakeAuthRepo) add(s entity.Session) *entity.Session {
 	s.SessionID = string(rune('a' + f.nextID))
 	f.sessions = append(f.sessions, &s)
 	return f.sessions[len(f.sessions)-1]
+}
+func (f *fakeAuthRepo) UpdatePassword(_ context.Context, id, hash string) error {
+	u := f.byID(id)
+	u.PasswordHash, u.MustChangePassword, u.FailedLoginAttempts, u.LockedUntil = hash, false, 0, nil
+	return f.RevokeAllUserSessions(context.Background(), id)
 }
 func (f *fakeAuthRepo) CreateSession(_ context.Context, s entity.Session) error {
 	f.add(s)
@@ -143,8 +149,8 @@ func newTestUsecase(t *testing.T, merchantStatus string) (usecase, *fakeAuthRepo
 	}
 	u, err := NewUsecase(config.Main{Auth: config.Auth{
 		JWTSecret: "0123456789abcdef0123456789abcdef", AccessTokenTTL: 15 * time.Minute,
-		RefreshTokenTTL: 24 * time.Hour, MaxFailedAttempts: 5, LockDuration: 15 * time.Minute,
-	}}, repo, nil)
+		RefreshTokenTTL: 24 * time.Hour,
+	}}, repo, nil, newFakeConfig())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +164,7 @@ func login(u usecase, email, password string) (entity.AuthSession, error) {
 }
 
 func TestNewUsecaseRejectsMissingSecret(t *testing.T) {
-	if _, err := NewUsecase(config.Main{}, &fakeAuthRepo{}, nil); err == nil {
+	if _, err := NewUsecase(config.Main{}, &fakeAuthRepo{}, nil, newFakeConfig()); err == nil {
 		t.Fatal("empty JWT secret must fail fast")
 	}
 }
@@ -427,5 +433,173 @@ func TestTruncateKeepsValidUTF8(t *testing.T) {
 	got := truncate("aé", 2) // "é" butuh 2 byte; terpotong di tengah
 	if got != "a" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+// ---- aturan dan master status dipakai oleh logic login ----
+
+func TestLoginLockUsesRulesFromTable(t *testing.T) {
+	u, repo, _ := newTestUsecase(t, "ACTIVE")
+	cfg := newFakeConfig()
+	cfg.rules = map[string]string{ruleMaxFailedLogins: "2", ruleLockMinutes: "45"}
+	u.rules = NewRules(cfg)
+
+	_, _ = login(u, testEmail, "bad")
+	_, err := login(u, testEmail, "bad")
+	var locked *util.LockedError
+	if !errors.As(err, &locked) || locked.RetryAfter != 45*time.Minute {
+		t.Fatalf("2nd failure must lock for 45m, got %v", err)
+	}
+	if repo.users[testEmail].LockedUntil == nil {
+		t.Fatal("account must be locked")
+	}
+}
+
+func TestLoginMerchantStatusComesFromMasterData(t *testing.T) {
+	for status, wantErr := range map[string]error{
+		"TRIAL": nil, "ACTIVE": nil, "GRACE": nil,
+		"SUSPENDED": util.ErrMerchantSuspended,
+		"UNKNOWN":   util.ErrMerchantSuspended, // status yang tidak ada di master ditolak
+	} {
+		u, _, _ := newTestUsecase(t, status)
+		_, err := login(u, testEmail, testPassword)
+		if (wantErr == nil) != (err == nil) || (wantErr != nil && !errors.Is(err, wantErr)) {
+			t.Errorf("status %s: want %v, got %v", status, wantErr, err)
+		}
+	}
+
+	// Perilaku berubah hanya lewat data: GRACE tidak boleh login, tanpa ubah kode.
+	u, _, _ := newTestUsecase(t, "GRACE")
+	cfg := newFakeConfig()
+	for i := range cfg.statuses {
+		if cfg.statuses[i].StatusCode == "GRACE" {
+			cfg.statuses[i].AllowLogin = false
+		}
+	}
+	u.statuses = newTTLCache(time.Minute, func(ctx context.Context) (statusSet, error) {
+		list, _ := cfg.ListMerchantStatuses(ctx)
+		set := statusSet{list: list, byCode: map[string]entity.MerchantStatus{}}
+		for _, st := range list {
+			set.byCode[st.StatusCode] = st
+		}
+		return set, nil
+	})
+	if _, err := login(u, testEmail, testPassword); !errors.Is(err, util.ErrMerchantSuspended) {
+		t.Fatalf("GRACE with allow_login=N must be refused, got %v", err)
+	}
+}
+
+// ---- ganti password ----
+
+const newPassword = "Brand-New-Pass-42"
+
+func changePw(u usecase, actor util.AccessClaims, cur, next, confirm string) (entity.AuthSession, error) {
+	return u.ChangePassword(context.Background(), actor, entity.ChangePasswordReq{CurrentPassword: cur, NewPassword: next, NewPasswordConfirmation: confirm}, entity.ClientMeta{UserAgent: "test"})
+}
+
+func TestChangePasswordSuccess(t *testing.T) {
+	u, repo, _ := newTestUsecase(t, "ACTIVE")
+	repo.users[testEmail].MustChangePassword = true
+	first, err := login(u, testEmail, testPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims, _ := u.ParseAccessToken(first.AccessToken)
+	if !claims.MustChangePassword || !first.MustChangePassword {
+		t.Fatal("a user with a temporary password must get the mcp claim")
+	}
+	// Dua sesi lain di perangkat lain.
+	other, _ := login(u, testEmail, testPassword)
+
+	s, err := changePw(u, claims, testPassword, newPassword, newPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newClaims, _ := u.ParseAccessToken(s.AccessToken)
+	if newClaims.MustChangePassword || s.MustChangePassword || s.RefreshToken == "" {
+		t.Fatalf("new session must be free of the flag and carry a refresh token: %+v", s)
+	}
+	if ok, _ := util.VerifyPassword(newPassword, repo.users[testEmail].PasswordHash); !ok {
+		t.Fatal("new password must be stored as a hash")
+	}
+	// Semua refresh token lama mati; yang baru hidup.
+	for _, old := range []string{first.RefreshToken, other.RefreshToken} {
+		if _, err := u.Refresh(context.Background(), old, entity.ClientMeta{}); !errors.Is(err, util.ErrRefreshInvalid) {
+			t.Fatalf("old refresh token must be revoked, got %v", err)
+		}
+	}
+	// ... (kini reuse di atas mencabut semua sesi, termasuk yang baru) -> login ulang dengan password baru berhasil
+	if _, err := login(u, testEmail, testPassword); !errors.Is(err, util.ErrInvalidCredentials) {
+		t.Fatalf("old password must stop working, got %v", err)
+	}
+	if _, err := login(u, testEmail, newPassword); err != nil {
+		t.Fatalf("new password must work: %v", err)
+	}
+}
+
+func TestChangePasswordValidation(t *testing.T) {
+	u, repo, _ := newTestUsecase(t, "ACTIVE")
+	actor := util.AccessClaims{UserID: "u1", Role: "owner"}
+	cases := map[string]struct {
+		cur, next, confirm, field string
+	}{
+		"empty current":   {"", newPassword, newPassword, "currentPassword"},
+		"too short":       {testPassword, "Short1", "Short1", "newPassword"},
+		"too long":        {testPassword, strings.Repeat("a", 129), strings.Repeat("a", 129), "newPassword"},
+		"same as current": {testPassword, testPassword, testPassword, "newPassword"},
+		"mismatch":        {testPassword, newPassword, newPassword + "x", "newPasswordConfirmation"},
+	}
+	for name, c := range cases {
+		_, err := changePw(u, actor, c.cur, c.next, c.confirm)
+		if !fieldsOf(err)[c.field] {
+			t.Errorf("%s: want validation error on %s, got %v", name, c.field, err)
+		}
+	}
+	if repo.users[testEmail].FailedLoginAttempts != 0 {
+		t.Fatal("validation errors must not count as failed logins")
+	}
+}
+
+func TestChangePasswordPolicyComesFromRules(t *testing.T) {
+	u, _, _ := newTestUsecase(t, "ACTIVE")
+	cfg := newFakeConfig()
+	cfg.rules = map[string]string{rulePasswordMin: "20"}
+	u.rules = NewRules(cfg)
+	if _, err := changePw(u, util.AccessClaims{UserID: "u1"}, testPassword, newPassword, newPassword); !fieldsOf(err)["newPassword"] {
+		t.Fatalf("17-char password must fail a 20-char minimum, got %v", err)
+	}
+}
+
+func TestChangePasswordWrongCurrentCountsTowardLock(t *testing.T) {
+	u, repo, _ := newTestUsecase(t, "ACTIVE")
+	actor := util.AccessClaims{UserID: "u1", Role: "owner"}
+	for i := 1; i <= 4; i++ {
+		_, err := changePw(u, actor, "wrong-password", newPassword, newPassword)
+		if !fieldsOf(err)["currentPassword"] {
+			t.Fatalf("attempt %d: want currentPassword error, got %v", i, err)
+		}
+	}
+	var locked *util.LockedError
+	if _, err := changePw(u, actor, "wrong-password", newPassword, newPassword); !errors.As(err, &locked) {
+		t.Fatalf("5th wrong current password must lock the account, got %v", err)
+	}
+	if _, err := changePw(u, actor, testPassword, newPassword, newPassword); !errors.As(err, &locked) {
+		t.Fatalf("correct password must be refused while locked, got %v", err)
+	}
+	if ok, _ := util.VerifyPassword(testPassword, repo.users[testEmail].PasswordHash); !ok {
+		t.Fatal("password must be unchanged")
+	}
+}
+
+func TestChangePasswordForDeactivatedUserOrMerchant(t *testing.T) {
+	u, repo, _ := newTestUsecase(t, "ACTIVE")
+	if _, err := changePw(u, util.AccessClaims{UserID: "ghost"}, testPassword, newPassword, newPassword); !errors.Is(err, util.ErrUnauthenticated) {
+		t.Fatalf("unknown/deactivated user: %v", err)
+	}
+	m := repo.merchants["m1"]
+	m.Status = "SUSPENDED"
+	repo.merchants["m1"] = m
+	if _, err := changePw(u, util.AccessClaims{UserID: "u1"}, testPassword, newPassword, newPassword); !errors.Is(err, util.ErrMerchantSuspended) {
+		t.Fatalf("suspended merchant: %v", err)
 	}
 }

@@ -23,6 +23,7 @@ type Usecase interface {
 	Login(ctx context.Context, req entity.LoginReq) (entity.AuthSession, error)
 	Refresh(ctx context.Context, refreshToken string, meta entity.ClientMeta) (entity.AuthSession, error)
 	Logout(ctx context.Context, userID, refreshToken string) error
+	ChangePassword(ctx context.Context, actor util.AccessClaims, req entity.ChangePasswordReq, meta entity.ClientMeta) (entity.AuthSession, error)
 	ParseAccessToken(token string) (util.AccessClaims, error)
 
 	// Platform (khusus superadmin).
@@ -31,6 +32,7 @@ type Usecase interface {
 	GetMerchant(ctx context.Context, actor util.AccessClaims, merchantID string) (entity.PlatformMerchant, error)
 	UpdateMerchant(ctx context.Context, actor util.AccessClaims, merchantID string, req entity.UpdateMerchantReq) (entity.PlatformMerchant, error)
 	DeactivateMerchant(ctx context.Context, actor util.AccessClaims, merchantID string) error
+	ListMerchantStatuses(ctx context.Context, actor util.AccessClaims) (entity.MerchantStatusList, error)
 }
 
 // Kode response berformat <MODUL>-<NNN>. <MODUL>-000 berarti sukses.
@@ -51,6 +53,7 @@ const (
 	codeRefreshInvalid    = "AUTH-002"
 	codeMerchantSuspended = "AUTH-003"
 	codeAccountLocked     = "AUTH-005"
+	codeChangeRequired    = "AUTH-006"
 	codeSlugExists        = "PLT-001"
 	codeEmailExists       = "USR-001"
 
@@ -122,6 +125,8 @@ func writeError(w http.ResponseWriter, err error) {
 		writeFailure(w, http.StatusForbidden, codeMerchantSuspended, "Merchant is suspended", nil)
 	case errors.Is(err, util.ErrForbidden):
 		writeFailure(w, http.StatusForbidden, codeForbidden, "You do not have access to this resource", nil)
+	case errors.Is(err, util.ErrPasswordChangeRequired):
+		writeFailure(w, http.StatusForbidden, codeChangeRequired, "You must change your temporary password first", nil)
 	case errors.Is(err, util.ErrSlugExists):
 		writeFailure(w, http.StatusConflict, codeSlugExists, "Slug is already in use", nil)
 	case errors.Is(err, util.ErrEmailExists):

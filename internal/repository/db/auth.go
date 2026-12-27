@@ -182,3 +182,29 @@ func (r authRepository) RevokeAllUserSessions(ctx context.Context, userID string
 		UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, userID)
 	return err
 }
+
+func (r authRepository) UpdatePassword(ctx context.Context, userID, passwordHash string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.ExecContext(ctx, `
+		UPDATE users SET password_hash = $2, must_change_password = 'N',
+			failed_login_attempts = 0, locked_until = NULL,
+			updated_at = now(), updated_by = user_id
+		WHERE user_id = $1`, userID, passwordHash)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return util.ErrResourceNotFound
+	}
+	// Semua refresh token lama dicabut; usecase membuka sesi baru untuk perangkat ini.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, userID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

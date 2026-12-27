@@ -36,7 +36,7 @@ type queryer interface {
 }
 
 const platformMerchantSelect = `
-	SELECT m.merchant_id, m.name, m.slug, m.queue_prefix, m.plan_id, p.name, m.status,
+	SELECT m.merchant_id, m.name, m.slug, m.queue_prefix, m.plan_id, p.name, m.status, ms.name,
 	       m.current_period_start, m.current_period_end, m.template_id,
 	       m.is_branch = 'Y', m.master_branch_id::text, m.is_active = 'Y',
 	       (SELECT u.email FROM users u JOIN roles r ON r.role_id = u.role_id
@@ -44,7 +44,8 @@ const platformMerchantSelect = `
 	         ORDER BY u.created_at LIMIT 1),
 	       m.created_at
 	FROM merchants m
-	JOIN plans p ON p.plan_id = m.plan_id`
+	JOIN plans p ON p.plan_id = m.plan_id
+	JOIN merchant_statuses ms ON ms.status_code = m.status`
 
 type rowScanner interface{ Scan(dest ...any) error }
 
@@ -53,7 +54,7 @@ func scanPlatformMerchant(row rowScanner) (entity.PlatformMerchant, error) {
 	var prefix, master, owner sql.NullString
 	var start, end sql.NullTime
 	var template sql.NullInt64
-	if err := row.Scan(&m.MerchantID, &m.Name, &m.Slug, &prefix, &m.PlanID, &m.PlanName, &m.Status,
+	if err := row.Scan(&m.MerchantID, &m.Name, &m.Slug, &prefix, &m.PlanID, &m.PlanName, &m.Status, &m.StatusName,
 		&start, &end, &template, &m.IsBranch, &master, &m.IsActive, &owner, &m.CreatedAt); err != nil {
 		return entity.PlatformMerchant{}, err
 	}
@@ -297,6 +298,7 @@ func mapPgError(err error) error {
 			"merchants_plan_id_fkey":          "planId",
 			"merchants_template_id_fkey":      "templateId",
 			"merchants_master_branch_id_fkey": "masterMerchantId",
+			"merchants_status_fkey":           "status",
 		}[pqErr.Constraint]
 		if field != "" {
 			return &util.ValidationError{Errors: []util.FieldError{{Field: field, Message: "not found"}}}

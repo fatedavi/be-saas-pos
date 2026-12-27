@@ -18,12 +18,13 @@ var (
 	ErrTableNotFound        = errors.New("database table not found")
 
 	// Auth.
-	ErrUnauthenticated    = errors.New("unauthenticated")
-	ErrInvalidCredentials = errors.New("invalid credentials")
-	ErrRefreshInvalid     = errors.New("refresh token invalid")
-	ErrMerchantSuspended  = errors.New("merchant suspended")
-	ErrAccountLocked      = errors.New("account temporarily locked")
-	ErrForbidden          = errors.New("forbidden")
+	ErrUnauthenticated        = errors.New("unauthenticated")
+	ErrInvalidCredentials     = errors.New("invalid credentials")
+	ErrRefreshInvalid         = errors.New("refresh token invalid")
+	ErrMerchantSuspended      = errors.New("merchant suspended")
+	ErrAccountLocked          = errors.New("account temporarily locked")
+	ErrForbidden              = errors.New("forbidden")
+	ErrPasswordChangeRequired = errors.New("password change required")
 
 	// Merchant / user.
 	ErrSlugExists  = errors.New("slug already in use")

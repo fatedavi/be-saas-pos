@@ -100,3 +100,13 @@ func (h *handler) DeactivateMerchant(w http.ResponseWriter, r *http.Request) {
 	}
 	writeSuccess(w, http.StatusOK, codePlatformOK, "Merchant deactivated", nil)
 }
+
+// ListMerchantStatuses: GET /api/v1/platform/merchant-statuses
+func (h *handler) ListMerchantStatuses(w http.ResponseWriter, r *http.Request) {
+	list, err := h.usecase.ListMerchantStatuses(r.Context(), claimsFrom(r))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeSuccess(w, http.StatusOK, codePlatformOK, "Merchant statuses retrieved", list)
+}

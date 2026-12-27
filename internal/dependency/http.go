@@ -20,8 +20,9 @@ import (
 func InitHTTPDependency(mux *http.ServeMux, modules modules.Modules, cfg config.Main) error {
 	authRepository := db.NewAuthRepository(modules.DB)
 	merchantRepository := db.NewMerchantRepository(modules.DB)
+	configRepository := db.NewConfigRepository(modules.DB)
 
-	usecaseInstance, err := usecase.NewUsecase(cfg, authRepository, merchantRepository)
+	usecaseInstance, err := usecase.NewUsecase(cfg, authRepository, merchantRepository, configRepository)
 	if err != nil {
 		return fmt.Errorf("init usecase: %w", err)
 	}
@@ -34,7 +35,7 @@ func InitHTTPDependency(mux *http.ServeMux, modules modules.Modules, cfg config.
 // BootstrapSuperadmin membuat superadmin pertama dari SUPERADMIN_EMAIL/SUPERADMIN_PASSWORD
 // bila belum ada superadmin. Dipanggil sekali saat app start.
 func BootstrapSuperadmin(ctx context.Context, modules modules.Modules, cfg config.Main) error {
-	created, err := usecase.EnsureSuperadmin(ctx, cfg.Superadmin, db.NewMerchantRepository(modules.DB))
+	created, err := usecase.EnsureSuperadmin(ctx, cfg.Superadmin, db.NewMerchantRepository(modules.DB), usecase.NewRules(db.NewConfigRepository(modules.DB)))
 	if err != nil {
 		return fmt.Errorf("bootstrap superadmin: %w", err)
 	}

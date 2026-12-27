@@ -3,6 +3,24 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versi mengikuti [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-27
+
+### Added
+- `POST /api/v1/auth/change-password`: ganti password user yang login; password lama salah dihitung sebagai percobaan gagal,
+  semua sesi lama dicabut, dan response berisi sesi baru
+- Wajib ganti password sementara dipaksa di BE: claim JWT `mcp`; endpoint selain change-password dan logout menjawab `403 AUTH-006`
+- Master data status merchant (tabel `merchant_statuses`) dengan flag `allow_login`, `show_public`, `selectable_on_create`;
+  endpoint `GET /api/v1/platform/merchant-statuses`; response merchant memuat `statusName`
+- Aturan validasi dibaca dari `system_configs` (slug, kebijakan password, batas login gagal), di-cache 1 menit
+- Migrasi 008
+- `docs/api-endpoints.md` (draf daftar endpoint) dan koleksi Postman diperbarui
+
+### Changed
+- Validasi dipindah dari constraint database ke BE: CHECK dari migrasi 007 dihapus oleh migrasi 008
+- `AUTH_MAX_FAILED_ATTEMPTS` dan `AUTH_LOCK_DURATION` tidak lagi dipakai; nilainya ada di `system_configs`
+- Pengecekan status `SUSPENDED` yang ditulis langsung di kode diganti flag `allow_login` dari master data
+- Password superadmin dari env mengikuti kebijakan password (minimum tetap 12 karakter)
+
 ## [0.6.0] - 2026-12-26
 
 ### Added

@@ -38,6 +38,26 @@ type authRepository interface {
 	RotateSession(ctx context.Context, oldSessionID string, next entity.Session) (bool, error)
 	RevokeSession(ctx context.Context, sessionID string) error
 	RevokeAllUserSessions(ctx context.Context, userID string) error
+
+	// UpdatePassword mengganti hash, menghapus tanda wajib ganti password dan hitungan gagal,
+	// dan mencabut semua sesi user dalam satu transaksi.
+	UpdatePassword(ctx context.Context, userID, passwordHash string) error
+}
+
+// ruleRepository membaca aturan validasi dari system_configs (baris aktif saja).
+type ruleRepository interface {
+	GetRuleValues(ctx context.Context, keys []string) (map[string]string, error)
+}
+
+// statusRepository membaca master data status merchant (baris aktif, urut sort_order).
+type statusRepository interface {
+	ListMerchantStatuses(ctx context.Context) ([]entity.MerchantStatus, error)
+}
+
+// configRepository menggabungkan data referensi: aturan dan master status.
+type configRepository interface {
+	ruleRepository
+	statusRepository
 }
 
 // merchantRepository menyimpan merchant beserta akun owner-nya (khusus superadmin).
