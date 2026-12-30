@@ -80,9 +80,12 @@ type ListMerchantsReq struct {
 	Status   string
 	PlanID   *int
 	IsActive *bool
-	Sort     string
-	Page     int
-	PerPage  int
+	// IncludeInactive menampilkan juga merchant nonaktif (soft delete); bawaan hanya yang aktif.
+	// Diabaikan bila IsActive diisi.
+	IncludeInactive bool
+	Sort            string
+	Page            int
+	PerPage         int
 }
 
 type Pagination struct {
@@ -99,7 +102,6 @@ type PlatformMerchantPage struct {
 
 // NewMerchant adalah data yang sudah divalidasi untuk ditulis ke database.
 type NewMerchant struct {
-	ActorID            string
 	Name               string
 	Slug               string
 	QueuePrefix        *string

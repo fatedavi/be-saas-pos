@@ -96,7 +96,7 @@ func (r authRepository) RegisterFailedLogin(ctx context.Context, userID string, 
 	// walau ada beberapa percobaan bersamaan.
 	var locked bool
 	err := r.db.QueryRowContext(ctx, `
-		UPDATE users SET
+		UPDATE users SET -- audit:system (penghitung keamanan, bukan perubahan oleh user)
 			failed_login_attempts = failed_login_attempts + 1,
 			locked_until = CASE WHEN failed_login_attempts + 1 >= $2 THEN $3 ELSE locked_until END,
 			updated_at = now()
@@ -110,7 +110,7 @@ func (r authRepository) RegisterFailedLogin(ctx context.Context, userID string, 
 
 func (r authRepository) ResetLoginFailures(ctx context.Context, userID string) error {
 	_, err := r.db.ExecContext(ctx, `
-		UPDATE users SET failed_login_attempts = 0, locked_until = NULL, updated_at = now()
+		UPDATE users SET failed_login_attempts = 0, locked_until = NULL, updated_at = now() -- audit:system
 		WHERE user_id = $1`, userID)
 	return err
 }
@@ -193,8 +193,8 @@ func (r authRepository) UpdatePassword(ctx context.Context, userID, passwordHash
 	res, err := tx.ExecContext(ctx, `
 		UPDATE users SET password_hash = $2, must_change_password = 'N',
 			failed_login_attempts = 0, locked_until = NULL,
-			updated_at = now(), updated_by = user_id
-		WHERE user_id = $1`, userID, passwordHash)
+			`+auditSet("$3")+`
+		WHERE user_id = $1`, userID, passwordHash, actorArg(ctx))
 	if err != nil {
 		return err
 	}

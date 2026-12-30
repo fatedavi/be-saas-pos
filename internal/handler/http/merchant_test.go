@@ -112,11 +112,27 @@ func TestListMerchantsParsesQuery(t *testing.T) {
 		t.Fatalf("empty list must be [] not null: %s", rec.Body)
 	}
 
-	for _, q := range []string{"page=abc", "perPage=x", "planId=y", "isActive=maybe"} {
+	for _, q := range []string{"page=abc", "perPage=x", "planId=y", "isActive=maybe", "includeInactive=maybe"} {
 		rec := do(mux, "GET", "/api/v1/platform/merchants?"+q, "", adminAuth)
 		if rec.Code != 422 || decode(t, rec).Code != "GEN-006" {
 			t.Errorf("%s: %d %s", q, rec.Code, rec.Body)
 		}
+	}
+}
+
+func TestListMerchantsIncludeInactive(t *testing.T) {
+	var got entity.ListMerchantsReq
+	mux := newMux(fakeUsecase{listMerchantsFn: func(r entity.ListMerchantsReq) (entity.PlatformMerchantPage, error) {
+		got = r
+		return entity.PlatformMerchantPage{Items: []entity.PlatformMerchant{}}, nil
+	}})
+	do(mux, "GET", "/api/v1/platform/merchants", "", adminAuth)
+	if got.IncludeInactive {
+		t.Fatal("inactive rows must be hidden by default (soft delete)")
+	}
+	do(mux, "GET", "/api/v1/platform/merchants?includeInactive=true", "", adminAuth)
+	if !got.IncludeInactive {
+		t.Fatal("includeInactive=true must be passed through")
 	}
 }
 

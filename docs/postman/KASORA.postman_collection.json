@@ -1317,7 +1317,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/api/v1/platform/merchants?search=kopi&status=TRIAL&planId=1&isActive=true&sort=-createdAt&page=1&perPage=20",
+                  "raw": "{{baseUrl}}/api/v1/platform/merchants?search=kopi&status=TRIAL&planId=1&isActive=false&includeInactive=false&sort=-createdAt&page=1&perPage=20",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -1344,8 +1344,13 @@
                     },
                     {
                       "key": "isActive",
-                      "value": "true",
-                      "description": "true | false; kosong = semua"
+                      "value": "false",
+                      "description": "true | false; filter eksplisit, mengalahkan includeInactive"
+                    },
+                    {
+                      "key": "includeInactive",
+                      "value": "false",
+                      "description": "true = sertakan merchant nonaktif (soft delete). Bawaan: hanya yang aktif"
                     },
                     {
                       "key": "sort",
@@ -1363,7 +1368,7 @@
                     }
                   ]
                 },
-                "description": "Hanya `superadmin`. Daftar merchant dengan filter dan paginasi."
+                "description": "Hanya `superadmin`. Daftar merchant dengan filter dan paginasi. Soft delete: bawaan hanya merchant aktif; kirim `includeInactive=true` untuk menyertakan yang nonaktif, atau `isActive=false` untuk hanya yang nonaktif."
               },
               "response": [
                 {
@@ -1372,7 +1377,7 @@
                     "method": "GET",
                     "header": [],
                     "url": {
-                      "raw": "{{baseUrl}}/api/v1/platform/merchants?search=kopi&status=TRIAL&planId=1&isActive=true&sort=-createdAt&page=1&perPage=20",
+                      "raw": "{{baseUrl}}/api/v1/platform/merchants?search=kopi&status=TRIAL&planId=1&isActive=false&includeInactive=false&sort=-createdAt&page=1&perPage=20",
                       "host": [
                         "{{baseUrl}}"
                       ],
@@ -1399,8 +1404,13 @@
                         },
                         {
                           "key": "isActive",
-                          "value": "true",
-                          "description": "true | false; kosong = semua"
+                          "value": "false",
+                          "description": "true | false; filter eksplisit, mengalahkan includeInactive"
+                        },
+                        {
+                          "key": "includeInactive",
+                          "value": "false",
+                          "description": "true = sertakan merchant nonaktif (soft delete). Bawaan: hanya yang aktif"
                         },
                         {
                           "key": "sort",
@@ -1418,7 +1428,7 @@
                         }
                       ]
                     },
-                    "description": "Hanya `superadmin`. Daftar merchant dengan filter dan paginasi."
+                    "description": "Hanya `superadmin`. Daftar merchant dengan filter dan paginasi. Soft delete: bawaan hanya merchant aktif; kirim `includeInactive=true` untuk menyertakan yang nonaktif, atau `isActive=false` untuk hanya yang nonaktif."
                   },
                   "status": "OK",
                   "code": 200,
@@ -1438,7 +1448,7 @@
                     "method": "GET",
                     "header": [],
                     "url": {
-                      "raw": "{{baseUrl}}/api/v1/platform/merchants?search=kopi&status=TRIAL&planId=1&isActive=true&sort=-createdAt&page=1&perPage=20",
+                      "raw": "{{baseUrl}}/api/v1/platform/merchants?search=kopi&status=TRIAL&planId=1&isActive=false&includeInactive=false&sort=-createdAt&page=1&perPage=20",
                       "host": [
                         "{{baseUrl}}"
                       ],
@@ -1465,8 +1475,13 @@
                         },
                         {
                           "key": "isActive",
-                          "value": "true",
-                          "description": "true | false; kosong = semua"
+                          "value": "false",
+                          "description": "true | false; filter eksplisit, mengalahkan includeInactive"
+                        },
+                        {
+                          "key": "includeInactive",
+                          "value": "false",
+                          "description": "true = sertakan merchant nonaktif (soft delete). Bawaan: hanya yang aktif"
                         },
                         {
                           "key": "sort",
@@ -1484,7 +1499,7 @@
                         }
                       ]
                     },
-                    "description": "Hanya `superadmin`. Daftar merchant dengan filter dan paginasi."
+                    "description": "Hanya `superadmin`. Daftar merchant dengan filter dan paginasi. Soft delete: bawaan hanya merchant aktif; kirim `includeInactive=true` untuk menyertakan yang nonaktif, atau `isActive=false` untuk hanya yang nonaktif."
                   },
                   "status": "Unprocessable Entity",
                   "code": 422,
@@ -1504,7 +1519,7 @@
                     "method": "GET",
                     "header": [],
                     "url": {
-                      "raw": "{{baseUrl}}/api/v1/platform/merchants?search=kopi&status=TRIAL&planId=1&isActive=true&sort=-createdAt&page=1&perPage=20",
+                      "raw": "{{baseUrl}}/api/v1/platform/merchants?search=kopi&status=TRIAL&planId=1&isActive=false&includeInactive=false&sort=-createdAt&page=1&perPage=20",
                       "host": [
                         "{{baseUrl}}"
                       ],
@@ -1531,8 +1546,13 @@
                         },
                         {
                           "key": "isActive",
-                          "value": "true",
-                          "description": "true | false; kosong = semua"
+                          "value": "false",
+                          "description": "true | false; filter eksplisit, mengalahkan includeInactive"
+                        },
+                        {
+                          "key": "includeInactive",
+                          "value": "false",
+                          "description": "true = sertakan merchant nonaktif (soft delete). Bawaan: hanya yang aktif"
                         },
                         {
                           "key": "sort",
@@ -1550,7 +1570,7 @@
                         }
                       ]
                     },
-                    "description": "Hanya `superadmin`. Daftar merchant dengan filter dan paginasi."
+                    "description": "Hanya `superadmin`. Daftar merchant dengan filter dan paginasi. Soft delete: bawaan hanya merchant aktif; kirim `includeInactive=true` untuk menyertakan yang nonaktif, atau `isActive=false` untuk hanya yang nonaktif."
                   },
                   "status": "Unauthorized",
                   "code": 401,
@@ -1570,7 +1590,7 @@
                     "method": "GET",
                     "header": [],
                     "url": {
-                      "raw": "{{baseUrl}}/api/v1/platform/merchants?search=kopi&status=TRIAL&planId=1&isActive=true&sort=-createdAt&page=1&perPage=20",
+                      "raw": "{{baseUrl}}/api/v1/platform/merchants?search=kopi&status=TRIAL&planId=1&isActive=false&includeInactive=false&sort=-createdAt&page=1&perPage=20",
                       "host": [
                         "{{baseUrl}}"
                       ],
@@ -1597,8 +1617,13 @@
                         },
                         {
                           "key": "isActive",
-                          "value": "true",
-                          "description": "true | false; kosong = semua"
+                          "value": "false",
+                          "description": "true | false; filter eksplisit, mengalahkan includeInactive"
+                        },
+                        {
+                          "key": "includeInactive",
+                          "value": "false",
+                          "description": "true = sertakan merchant nonaktif (soft delete). Bawaan: hanya yang aktif"
                         },
                         {
                           "key": "sort",
@@ -1616,7 +1641,7 @@
                         }
                       ]
                     },
-                    "description": "Hanya `superadmin`. Daftar merchant dengan filter dan paginasi."
+                    "description": "Hanya `superadmin`. Daftar merchant dengan filter dan paginasi. Soft delete: bawaan hanya merchant aktif; kirim `includeInactive=true` untuk menyertakan yang nonaktif, atau `isActive=false` untuk hanya yang nonaktif."
                   },
                   "status": "Forbidden",
                   "code": 403,
@@ -1636,7 +1661,7 @@
                     "method": "GET",
                     "header": [],
                     "url": {
-                      "raw": "{{baseUrl}}/api/v1/platform/merchants?search=kopi&status=TRIAL&planId=1&isActive=true&sort=-createdAt&page=1&perPage=20",
+                      "raw": "{{baseUrl}}/api/v1/platform/merchants?search=kopi&status=TRIAL&planId=1&isActive=false&includeInactive=false&sort=-createdAt&page=1&perPage=20",
                       "host": [
                         "{{baseUrl}}"
                       ],
@@ -1663,8 +1688,13 @@
                         },
                         {
                           "key": "isActive",
-                          "value": "true",
-                          "description": "true | false; kosong = semua"
+                          "value": "false",
+                          "description": "true | false; filter eksplisit, mengalahkan includeInactive"
+                        },
+                        {
+                          "key": "includeInactive",
+                          "value": "false",
+                          "description": "true = sertakan merchant nonaktif (soft delete). Bawaan: hanya yang aktif"
                         },
                         {
                           "key": "sort",
@@ -1682,7 +1712,7 @@
                         }
                       ]
                     },
-                    "description": "Hanya `superadmin`. Daftar merchant dengan filter dan paginasi."
+                    "description": "Hanya `superadmin`. Daftar merchant dengan filter dan paginasi. Soft delete: bawaan hanya merchant aktif; kirim `includeInactive=true` untuk menyertakan yang nonaktif, atau `isActive=false` untuk hanya yang nonaktif."
                   },
                   "status": "Forbidden",
                   "code": 403,

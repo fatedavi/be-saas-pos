@@ -45,7 +45,7 @@ func (f *fakeMerchantRepo) ListPlatformMerchants(_ context.Context, r entity.Lis
 	f.listReq = r
 	return nil, f.listTotal, nil
 }
-func (f *fakeMerchantRepo) UpdateMerchant(_ context.Context, _ string, m entity.PlatformMerchant) (entity.PlatformMerchant, error) {
+func (f *fakeMerchantRepo) UpdateMerchant(_ context.Context, m entity.PlatformMerchant) (entity.PlatformMerchant, error) {
 	f.updated = &m
 	f.merchants[m.MerchantID] = m
 	return m, nil
@@ -134,7 +134,7 @@ func TestCreateMerchantSuccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := repo.created
-	if c.Status != "TRIAL" || c.OwnerEmail != "ahmad@kopi.test" || c.OwnerPhone != "081234567890" || c.ActorID != "root" {
+	if c.Status != "TRIAL" || c.OwnerEmail != "ahmad@kopi.test" || c.OwnerPhone != "081234567890" {
 		t.Fatalf("normalization wrong: %+v", c)
 	}
 	if c.QueuePrefix == nil || *c.QueuePrefix != "A" {
