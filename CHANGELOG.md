@@ -3,6 +3,19 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versi mengikuti [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-30
+
+### Added
+- Kolom audit otomatis (PSPDI-3): user pelaku dibawa lewat context (`util.WithActor`, diisi middleware auth) dan
+  repository mengisi `created_by`/`updated_by` lewat helper baku; test `TestWritesUseAuditHelpers` menggagalkan build
+  bila ada INSERT/UPDATE tabel ber-audit yang menulis kolom itu sendiri
+- Soft delete (PSPDI-4): query list bawaan hanya baris `is_active = 'Y'`; `GET /platform/merchants?includeInactive=true`
+  menyertakan yang nonaktif untuk superadmin
+
+### Changed
+- `GET /platform/merchants` tidak lagi menampilkan merchant nonaktif secara bawaan
+- `UpdateMerchant` dan `NewMerchant` tidak lagi membawa ID pelaku eksplisit
+
 ## [0.7.0] - 2026-12-27
 
 ### Added

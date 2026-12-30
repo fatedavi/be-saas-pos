@@ -134,7 +134,7 @@ func (u usecase) CreateMerchant(ctx context.Context, actor util.AccessClaims, re
 	}
 
 	merchant, owner, err := u.merchants.CreateMerchantWithOwner(ctx, entity.NewMerchant{
-		ActorID: actor.UserID, Name: name, Slug: req.Slug, QueuePrefix: prefix, PlanID: req.PlanID,
+		Name: name, Slug: req.Slug, QueuePrefix: prefix, PlanID: req.PlanID,
 		Status: status, CurrentPeriodStart: req.CurrentPeriodStart, CurrentPeriodEnd: req.CurrentPeriodEnd,
 		TemplateID: req.TemplateID, IsBranch: req.IsBranch, MasterMerchantID: req.MasterMerchantID,
 		OwnerName: ownerName, OwnerEmail: ownerEmail, OwnerPhone: ownerPhone, OwnerPasswordHash: hash,
@@ -271,7 +271,7 @@ func (u usecase) UpdateMerchant(ctx context.Context, actor util.AccessClaims, me
 	if len(errs) > 0 {
 		return entity.PlatformMerchant{}, &util.ValidationError{Errors: errs}
 	}
-	return u.merchants.UpdateMerchant(ctx, actor.UserID, current)
+	return u.merchants.UpdateMerchant(ctx, current)
 }
 
 // DeactivateMerchant menonaktifkan merchant (soft delete): user-nya tidak bisa login dan

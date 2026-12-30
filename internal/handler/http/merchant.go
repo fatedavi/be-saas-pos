@@ -55,6 +55,13 @@ func (h *handler) ListMerchants(w http.ResponseWriter, r *http.Request) {
 			req.IsActive = &b
 		}
 	}
+	if v := q.Get("includeInactive"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			errs = append(errs, util.FieldError{Field: "includeInactive", Message: "must be true or false"})
+		}
+		req.IncludeInactive = b
+	}
 	if len(errs) > 0 {
 		writeError(w, &util.ValidationError{Errors: errs})
 		return

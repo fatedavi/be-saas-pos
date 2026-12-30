@@ -108,23 +108,23 @@ func (r merchantRepository) CreateMerchantWithOwner(ctx context.Context, n entit
 	var merchantID string
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO merchants (name, slug, queue_prefix, plan_id, status, current_period_start, current_period_end,
-		                       template_id, is_branch, master_branch_id, created_by, updated_by)
+		                       template_id, is_branch, master_branch_id, `+auditInsertColumns+`)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $9::bool THEN 'Y' ELSE 'N' END, $10,
-		        NULLIF($11::text, '')::uuid, NULLIF($11::text, '')::uuid)
+		        `+auditInsertValues("$11")+`)
 		RETURNING merchant_id`,
 		n.Name, n.Slug, n.QueuePrefix, n.PlanID, n.Status, n.CurrentPeriodStart, n.CurrentPeriodEnd,
-		n.TemplateID, n.IsBranch, n.MasterMerchantID, n.ActorID).Scan(&merchantID)
+		n.TemplateID, n.IsBranch, n.MasterMerchantID, actorArg(ctx)).Scan(&merchantID)
 	if err != nil {
 		return entity.PlatformMerchant{}, entity.OwnerInfo{}, mapPgError(err)
 	}
 
 	owner := entity.OwnerInfo{Name: n.OwnerName, Email: n.OwnerEmail, Phone: n.OwnerPhone}
 	err = tx.QueryRowContext(ctx, `
-		INSERT INTO users (name, merchant_id, email, phone, password_hash, role_id, must_change_password, created_by, updated_by)
-		SELECT $1, $2, $3, NULLIF($4, ''), $5, r.role_id, 'Y', NULLIF($6::text, '')::uuid, NULLIF($6::text, '')::uuid
-		FROM roles r WHERE r.name = 'owner' AND r.is_active = 'Y'
+		INSERT INTO users (name, merchant_id, email, phone, password_hash, role_id, must_change_password, `+auditInsertColumns+`)
+		SELECT $1, $2, $3, NULLIF($4, ''), $5, r.role_id, 'Y', `+auditInsertValues("$6")+`
+		FROM roles r WHERE r.name = 'owner' AND `+activeOnly("r")+`
 		RETURNING user_id, role_id`,
-		n.OwnerName, merchantID, n.OwnerEmail, n.OwnerPhone, n.OwnerPasswordHash, n.ActorID).
+		n.OwnerName, merchantID, n.OwnerEmail, n.OwnerPhone, n.OwnerPasswordHash, actorArg(ctx)).
 		Scan(&owner.UserID, &owner.Role.RoleID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return entity.PlatformMerchant{}, entity.OwnerInfo{}, errors.New("role 'owner' is missing: run the seed")
@@ -162,8 +162,11 @@ func (r merchantRepository) ListPlatformMerchants(ctx context.Context, req entit
 	if req.PlanID != nil {
 		where = append(where, "m.plan_id = "+arg(*req.PlanID))
 	}
-	if req.IsActive != nil {
-		where = append(where, "m.is_active = "+arg(map[bool]string{true: "Y", false: "N"}[*req.IsActive]))
+	switch {
+	case req.IsActive != nil: // filter eksplisit menang
+		where = append(where, "m.is_active = "+arg(flag(*req.IsActive)))
+	case !req.IncludeInactive: // soft delete: bawaan hanya baris aktif
+		where = append(where, activeOnly("m"))
 	}
 	clause := ""
 	if len(where) > 0 {
@@ -203,7 +206,7 @@ func (r merchantRepository) ListPlatformMerchants(ctx context.Context, req entit
 	return items, total, rows.Err()
 }
 
-func (r merchantRepository) UpdateMerchant(ctx context.Context, actorID string, m entity.PlatformMerchant) (entity.PlatformMerchant, error) {
+func (r merchantRepository) UpdateMerchant(ctx context.Context, m entity.PlatformMerchant) (entity.PlatformMerchant, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return entity.PlatformMerchant{}, err
@@ -214,9 +217,9 @@ func (r merchantRepository) UpdateMerchant(ctx context.Context, actorID string, 
 		UPDATE merchants SET name = $2, queue_prefix = $3, template_id = $4,
 			current_period_start = $5, current_period_end = $6,
 			is_active = CASE WHEN $7::bool THEN 'Y' ELSE 'N' END,
-			updated_at = now(), updated_by = NULLIF($8::text, '')::uuid
+			`+auditSet("$8")+`
 		WHERE merchant_id = $1`,
-		m.MerchantID, m.Name, m.QueuePrefix, m.TemplateID, m.CurrentPeriodStart, m.CurrentPeriodEnd, m.IsActive, actorID)
+		m.MerchantID, m.Name, m.QueuePrefix, m.TemplateID, m.CurrentPeriodStart, m.CurrentPeriodEnd, m.IsActive, actorArg(ctx))
 	if err != nil {
 		return entity.PlatformMerchant{}, mapPgError(err)
 	}
@@ -264,9 +267,9 @@ func (r merchantRepository) CreateSuperadminIfNone(ctx context.Context, s entity
 		return false, nil
 	}
 	res, err := tx.ExecContext(ctx, `
-		INSERT INTO users (name, email, password_hash, role_id)
-		SELECT $1, $2, $3, role_id FROM roles WHERE name = 'superadmin' AND is_active = 'Y'`,
-		s.Name, s.Email, s.PasswordHash)
+		INSERT INTO users (name, email, password_hash, role_id, `+auditInsertColumns+`)
+		SELECT $1, $2, $3, role_id, `+auditInsertValues("$4")+` FROM roles WHERE name = 'superadmin' AND `+activeOnly("roles"),
+		s.Name, s.Email, s.PasswordHash, actorArg(ctx))
 	if err != nil {
 		return false, mapPgError(err)
 	}
