@@ -213,6 +213,7 @@ func (r merchantRepository) UpdateMerchant(ctx context.Context, m entity.Platfor
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	// #nosec G202 -- hanya menyambung konstanta helper audit (audit.go), tanpa input user
 	res, err := tx.ExecContext(ctx, `
 		UPDATE merchants SET name = $2, queue_prefix = $3, template_id = $4,
 			current_period_start = $5, current_period_end = $6,
@@ -266,6 +267,7 @@ func (r merchantRepository) CreateSuperadminIfNone(ctx context.Context, s entity
 	if exists {
 		return false, nil
 	}
+	// #nosec G202 -- hanya menyambung konstanta helper audit (audit.go), tanpa input user
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO users (name, email, password_hash, role_id, `+auditInsertColumns+`)
 		SELECT $1, $2, $3, role_id, `+auditInsertValues("$4")+` FROM roles WHERE name = 'superadmin' AND `+activeOnly("roles"),
@@ -310,4 +312,26 @@ func mapPgError(err error) error {
 		return fmt.Errorf("%w: %s", util.ErrInvalidArgument, pqErr.Constraint)
 	}
 	return err
+}
+
+// GetTenantMerchant mengambil merchant milik tenant di context (merchant_id dari token).
+func (r merchantRepository) GetTenantMerchant(ctx context.Context) (entity.TenantMerchant, error) {
+	id, err := tenantID(ctx)
+	if err != nil {
+		return entity.TenantMerchant{}, err
+	}
+	var m entity.TenantMerchant
+	var isBranch string
+	err = r.db.QueryRowContext(ctx, `
+		SELECT m.merchant_id, m.name, m.slug, m.status, ms.name, m.plan_id, p.name, m.is_branch
+		FROM merchants m
+		JOIN plans p ON p.plan_id = m.plan_id
+		JOIN merchant_statuses ms ON ms.status_code = m.status
+		WHERE m.merchant_id = $1`, id).
+		Scan(&m.MerchantID, &m.Name, &m.Slug, &m.Status, &m.StatusName, &m.PlanID, &m.PlanName, &isBranch)
+	if err != nil {
+		return entity.TenantMerchant{}, util.HandleError(err)
+	}
+	m.IsBranch = isBranch == "Y"
+	return m, nil
 }

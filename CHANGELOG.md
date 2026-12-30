@@ -5,6 +5,13 @@ versi mengikuti [Semantic Versioning](https://semver.org/).
 
 ## [0.8.0] - 2026-12-30
 
+### Added (PSPDI-10)
+- Otorisasi per rute: `requireRoles` (daftar role) dan `requireTenant` (owner/cashier dengan `merchantId` di token)
+- Isolasi data merchant: `merchant_id` hanya dari klaim token (`util.WithTenant`), tidak pernah dari body/query/path;
+  repository menolak query tenant tanpa context tenant (fail closed); merchant yang ditangguhkan atau dinonaktifkan
+  ditolak di setiap request walau access token belum kedaluwarsa
+- `GET /api/v1/merchant/info`: identitas merchant milik user yang login (endpoint tenant pertama, dasar uji isolasi)
+
 ### Added
 - Kolom audit otomatis (PSPDI-3): user pelaku dibawa lewat context (`util.WithActor`, diisi middleware auth) dan
   repository mengisi `created_by`/`updated_by` lewat helper baku; test `TestWritesUseAuditHelpers` menggagalkan build

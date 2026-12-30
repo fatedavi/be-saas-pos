@@ -190,6 +190,7 @@ func (r authRepository) UpdatePassword(ctx context.Context, userID, passwordHash
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	// #nosec G202 -- hanya menyambung konstanta helper audit (audit.go), tanpa input user
 	res, err := tx.ExecContext(ctx, `
 		UPDATE users SET password_hash = $2, must_change_password = 'N',
 			failed_login_attempts = 0, locked_until = NULL,

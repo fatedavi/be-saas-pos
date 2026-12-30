@@ -117,3 +117,14 @@ func (h *handler) ListMerchantStatuses(w http.ResponseWriter, r *http.Request) {
 	}
 	writeSuccess(w, http.StatusOK, codePlatformOK, "Merchant statuses retrieved", list)
 }
+
+// GetMerchantInfo: GET /api/v1/merchant/info
+// Tidak menerima merchantId dari client; merchant diambil dari token.
+func (h *handler) GetMerchantInfo(w http.ResponseWriter, r *http.Request) {
+	info, err := h.usecase.GetMerchantInfo(r.Context(), claimsFrom(r))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeSuccess(w, http.StatusOK, codeMerchantOK, "Merchant info retrieved", info)
+}

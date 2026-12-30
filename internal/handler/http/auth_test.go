@@ -27,6 +27,11 @@ type fakeUsecase struct {
 	deactivateFn     func(id string) error
 	changePwFn       func(actor util.AccessClaims, req entity.ChangePasswordReq) (entity.AuthSession, error)
 	statusesFn       func() (entity.MerchantStatusList, error)
+	merchantInfoFn   func(actor util.AccessClaims) (entity.TenantMerchant, error)
+}
+
+func (f fakeUsecase) GetMerchantInfo(_ context.Context, a util.AccessClaims) (entity.TenantMerchant, error) {
+	return f.merchantInfoFn(a)
 }
 
 func (f fakeUsecase) ChangePassword(_ context.Context, a util.AccessClaims, r entity.ChangePasswordReq, _ entity.ClientMeta) (entity.AuthSession, error) {
@@ -69,6 +74,12 @@ func (f fakeUsecase) ParseAccessToken(token string) (util.AccessClaims, error) {
 		return util.AccessClaims{UserID: "u1", MerchantID: "m1", Role: "owner", MustChangePassword: true}, nil
 	case "cashier":
 		return util.AccessClaims{UserID: "u9", MerchantID: "m1", Role: "cashier"}, nil
+	case "owner-a":
+		return util.AccessClaims{UserID: "ua", MerchantID: "merchant-a", Role: "owner"}, nil
+	case "owner-b":
+		return util.AccessClaims{UserID: "ub", MerchantID: "merchant-b", Role: "owner"}, nil
+	case "orphan-owner": // klaim tidak lazim: role merchant tanpa merchantId
+		return util.AccessClaims{UserID: "uz", Role: "owner"}, nil
 	}
 	return util.AccessClaims{}, util.ErrUnauthenticated
 }

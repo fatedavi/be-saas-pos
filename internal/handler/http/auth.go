@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,6 +14,8 @@ import (
 
 const (
 	roleSuperadmin    = "superadmin"
+	roleOwner         = "owner"
+	roleCashier       = "cashier"
 	refreshCookieName = "refresh_token"
 	refreshCookiePath = "/api/v1/auth"
 )
@@ -127,8 +130,25 @@ func (h *handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 
 // requireRole seperti requireAuth, tetapi juga menolak (403, GEN-003) user dengan role lain.
 func (h *handler) requireRole(role string, next http.HandlerFunc) http.HandlerFunc {
+	return h.requireRoles([]string{role}, next)
+}
+
+// requireRoles menolak (403, GEN-003) user yang rolenya tidak ada dalam daftar.
+func (h *handler) requireRoles(roles []string, next http.HandlerFunc) http.HandlerFunc {
 	return h.requireAuth(func(w http.ResponseWriter, r *http.Request) {
-		if claimsFrom(r).Role != role {
+		if !slices.Contains(roles, claimsFrom(r).Role) {
+			writeError(w, util.ErrForbidden)
+			return
+		}
+		next(w, r)
+	})
+}
+
+// requireTenant untuk endpoint data merchant: hanya role merchant (owner, cashier) yang punya
+// merchantId di token. merchant_id yang dipakai selalu dari token, tidak pernah dari request.
+func (h *handler) requireTenant(next http.HandlerFunc) http.HandlerFunc {
+	return h.requireRoles([]string{roleOwner, roleCashier}, func(w http.ResponseWriter, r *http.Request) {
+		if claimsFrom(r).MerchantID == "" {
 			writeError(w, util.ErrForbidden)
 			return
 		}

@@ -694,6 +694,9 @@ Response `200`: `Appearance`. Error: `403 APR-001`.
 ### `DELETE /merchant/appearance` ⚠️
 Reset Default. Response `200`: `Appearance` (nilai default).
 
+### `GET /merchant/info`
+✅ Dikerjakan (PSPDI-10). Akses: `owner`, `cashier`. Identitas merchant milik user yang login; **tidak ada parameter `merchantId`**, merchant selalu dari token (isolasi tenant). `data`: `{ merchantId, name, slug, status, statusName, planId, planName, isBranch }`. Error: `403 GEN-003` (user platform), `403 AUTH-003` (merchant ditangguhkan atau nonaktif, dicek tiap request), `403 AUTH-006`.
+
 ### `GET /merchant/profile` dan `PUT /merchant/profile` ⚠️
 `GET` → `MerchantProfile`. `PUT` menerima field `MerchantProfile` kecuali `slug`, `timezone`, `acceptingOrders`, `autoAccept`. Contoh:
 ```json

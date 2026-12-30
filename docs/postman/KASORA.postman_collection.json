@@ -894,6 +894,188 @@
       ]
     },
     {
+      "name": "Merchant",
+      "item": [
+        {
+          "name": "Merchant info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/merchant/info",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "merchant",
+                "info"
+              ]
+            },
+            "description": "Identitas merchant milik user yang login (owner atau cashier). **Tidak ada parameter merchantId**: merchant selalu diambil dari access token, jadi user merchant A tidak bisa membaca merchant B walau mengirim ID-nya. Dicek setiap request: merchant yang baru ditangguhkan atau dinonaktifkan langsung ditolak (`AUTH-003`) walau access token belum kedaluwarsa. User platform (superadmin) tidak punya tenant (`403 GEN-003`)."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/merchant/info",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "merchant",
+                    "info"
+                  ]
+                },
+                "description": "Identitas merchant milik user yang login (owner atau cashier). **Tidak ada parameter merchantId**: merchant selalu diambil dari access token, jadi user merchant A tidak bisa membaca merchant B walau mengirim ID-nya. Dicek setiap request: merchant yang baru ditangguhkan atau dinonaktifkan langsung ditolak (`AUTH-003`) walau access token belum kedaluwarsa. User platform (superadmin) tidak punya tenant (`403 GEN-003`)."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"success\",\n  \"code\": \"MRC-000\",\n  \"message\": \"Merchant info retrieved\",\n  \"data\": {\n    \"merchantId\": \"9f3c2d10-7b1e-4c55-8a21-0d4e6f7a8b90\",\n    \"name\": \"Kopi Ruang Tenang\",\n    \"slug\": \"krt-senopati\",\n    \"status\": \"TRIAL\",\n    \"statusName\": \"Percobaan\",\n    \"planId\": 1,\n    \"planName\": \"free\",\n    \"isBranch\": false\n  }\n}"
+            },
+            {
+              "name": "401 GEN-002 tanpa access token",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/merchant/info",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "merchant",
+                    "info"
+                  ]
+                },
+                "description": "Identitas merchant milik user yang login (owner atau cashier). **Tidak ada parameter merchantId**: merchant selalu diambil dari access token, jadi user merchant A tidak bisa membaca merchant B walau mengirim ID-nya. Dicek setiap request: merchant yang baru ditangguhkan atau dinonaktifkan langsung ditolak (`AUTH-003`) walau access token belum kedaluwarsa. User platform (superadmin) tidak punya tenant (`403 GEN-003`)."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"code\": \"GEN-002\",\n  \"message\": \"Authentication required\",\n  \"data\": null\n}"
+            },
+            {
+              "name": "403 GEN-003 user platform atau role bukan owner/cashier",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/merchant/info",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "merchant",
+                    "info"
+                  ]
+                },
+                "description": "Identitas merchant milik user yang login (owner atau cashier). **Tidak ada parameter merchantId**: merchant selalu diambil dari access token, jadi user merchant A tidak bisa membaca merchant B walau mengirim ID-nya. Dicek setiap request: merchant yang baru ditangguhkan atau dinonaktifkan langsung ditolak (`AUTH-003`) walau access token belum kedaluwarsa. User platform (superadmin) tidak punya tenant (`403 GEN-003`)."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"code\": \"GEN-003\",\n  \"message\": \"You do not have access to this resource\",\n  \"data\": null\n}"
+            },
+            {
+              "name": "403 AUTH-003 merchant ditangguhkan atau dinonaktifkan",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/merchant/info",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "merchant",
+                    "info"
+                  ]
+                },
+                "description": "Identitas merchant milik user yang login (owner atau cashier). **Tidak ada parameter merchantId**: merchant selalu diambil dari access token, jadi user merchant A tidak bisa membaca merchant B walau mengirim ID-nya. Dicek setiap request: merchant yang baru ditangguhkan atau dinonaktifkan langsung ditolak (`AUTH-003`) walau access token belum kedaluwarsa. User platform (superadmin) tidak punya tenant (`403 GEN-003`)."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"code\": \"AUTH-003\",\n  \"message\": \"Merchant is suspended\",\n  \"data\": null\n}"
+            },
+            {
+              "name": "403 AUTH-006 wajib ganti password sementara",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/merchant/info",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "merchant",
+                    "info"
+                  ]
+                },
+                "description": "Identitas merchant milik user yang login (owner atau cashier). **Tidak ada parameter merchantId**: merchant selalu diambil dari access token, jadi user merchant A tidak bisa membaca merchant B walau mengirim ID-nya. Dicek setiap request: merchant yang baru ditangguhkan atau dinonaktifkan langsung ditolak (`AUTH-003`) walau access token belum kedaluwarsa. User platform (superadmin) tidak punya tenant (`403 GEN-003`)."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"code\": \"AUTH-006\",\n  \"message\": \"You must change your temporary password first\",\n  \"data\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Platform",
       "item": [
         {
