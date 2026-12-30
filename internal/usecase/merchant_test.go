@@ -80,7 +80,7 @@ func newMerchantUsecase(t *testing.T) (usecase, *fakeMerchantRepo) {
 			headID: {MerchantID: headID, Name: "Pusat", Slug: "pusat", PlanID: 1, Status: "ACTIVE", IsActive: true},
 		},
 	}
-	u, err := NewUsecase(config.Main{Auth: config.Auth{JWTSecret: "0123456789abcdef0123456789abcdef", AccessTokenTTL: time.Minute}}, &fakeAuthRepo{}, repo, newFakeConfig())
+	u, err := NewUsecase(config.Main{Auth: config.Auth{JWTSecret: "0123456789abcdef0123456789abcdef", AccessTokenTTL: time.Minute}}, &fakeAuthRepo{}, repo, newFakeConfig(), &fakeAuditRepo{})
 	if err != nil {
 		t.Fatal(err)
 	}

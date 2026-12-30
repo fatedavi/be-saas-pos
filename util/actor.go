@@ -15,3 +15,16 @@ func ActorFrom(ctx context.Context) string {
 	id, _ := ctx.Value(actorKey{}).(string)
 	return id
 }
+
+type clientIPKey struct{}
+
+// WithClientIP menaruh alamat client di context untuk dicatat di audit log.
+func WithClientIP(ctx context.Context, ip string) context.Context {
+	return context.WithValue(ctx, clientIPKey{}, ip)
+}
+
+// ClientIPFrom mengembalikan alamat client, atau "" bila tidak diketahui.
+func ClientIPFrom(ctx context.Context) string {
+	ip, _ := ctx.Value(clientIPKey{}).(string)
+	return ip
+}

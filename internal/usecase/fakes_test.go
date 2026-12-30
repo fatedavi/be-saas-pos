@@ -53,3 +53,33 @@ func (f *fakeConfigRepo) ListMerchantStatuses(context.Context) ([]entity.Merchan
 var errBoom = errors.New("db down")
 
 func defaultSlugRule() SlugRule { return parseRules(context.Background(), nil).Slug }
+
+// fakeAuditRepo menyimpan entri yang ditulis dan menjawab List dari entri itu.
+type fakeAuditRepo struct {
+	entries   []entity.AuditEntry
+	insertErr error
+	listReq   entity.ListAuditLogsReq
+	listItems []entity.AuditLog
+	listTotal int
+}
+
+func (f *fakeAuditRepo) InsertAuditLog(_ context.Context, e entity.AuditEntry) error {
+	if f.insertErr != nil {
+		return f.insertErr
+	}
+	f.entries = append(f.entries, e)
+	return nil
+}
+
+func (f *fakeAuditRepo) ListAuditLogs(_ context.Context, r entity.ListAuditLogsReq) ([]entity.AuditLog, int, error) {
+	f.listReq = r
+	return f.listItems, f.listTotal, nil
+}
+
+func (f *fakeAuditRepo) actions() []string {
+	out := make([]string, len(f.entries))
+	for i, e := range f.entries {
+		out[i] = e.Action
+	}
+	return out
+}

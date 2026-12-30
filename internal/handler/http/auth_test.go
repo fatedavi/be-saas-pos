@@ -28,6 +28,14 @@ type fakeUsecase struct {
 	changePwFn       func(actor util.AccessClaims, req entity.ChangePasswordReq) (entity.AuthSession, error)
 	statusesFn       func() (entity.MerchantStatusList, error)
 	merchantInfoFn   func(actor util.AccessClaims) (entity.TenantMerchant, error)
+	auditFn          func(tenant bool, actor util.AccessClaims, req entity.ListAuditLogsReq) (entity.AuditLogPage, error)
+}
+
+func (f fakeUsecase) ListAuditLogs(_ context.Context, a util.AccessClaims, r entity.ListAuditLogsReq) (entity.AuditLogPage, error) {
+	return f.auditFn(false, a, r)
+}
+func (f fakeUsecase) ListTenantAuditLogs(_ context.Context, a util.AccessClaims, r entity.ListAuditLogsReq) (entity.AuditLogPage, error) {
+	return f.auditFn(true, a, r)
 }
 
 func (f fakeUsecase) GetMerchantInfo(_ context.Context, a util.AccessClaims) (entity.TenantMerchant, error) {

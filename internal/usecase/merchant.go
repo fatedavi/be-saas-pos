@@ -16,6 +16,7 @@ import (
 
 const (
 	roleSuperadmin = "superadmin"
+	roleOwner      = "owner"
 
 	maxNameLength        = 255
 	initialPasswordLen   = 16
@@ -142,6 +143,12 @@ func (u usecase) CreateMerchant(ctx context.Context, actor util.AccessClaims, re
 	if err != nil {
 		return entity.CreateMerchantResult{}, err // ErrSlugExists, ErrEmailExists, ValidationError diteruskan apa adanya
 	}
+	u.record(ctx, entity.AuditEntry{
+		UserID: actor.UserID, MerchantID: merchant.MerchantID, Action: auditMerchantCreated,
+		TargetType: targetMerchant, TargetID: merchant.MerchantID,
+		Detail: map[string]any{"name": merchant.Name, "slug": merchant.Slug, "planId": merchant.PlanID,
+			"status": merchant.Status, "ownerUserId": owner.UserID},
+	})
 	return entity.CreateMerchantResult{
 		Merchant: merchant, Owner: owner, InitialPassword: password, MustChangePassword: true,
 	}, nil
@@ -230,6 +237,7 @@ func (u usecase) UpdateMerchant(ctx context.Context, actor util.AccessClaims, me
 		return entity.PlatformMerchant{}, err
 	}
 
+	before := current
 	var errs []util.FieldError
 	add := func(field, msg string) { errs = append(errs, util.FieldError{Field: field, Message: msg}) }
 
@@ -271,7 +279,72 @@ func (u usecase) UpdateMerchant(ctx context.Context, actor util.AccessClaims, me
 	if len(errs) > 0 {
 		return entity.PlatformMerchant{}, &util.ValidationError{Errors: errs}
 	}
-	return u.merchants.UpdateMerchant(ctx, current)
+	updated, err := u.merchants.UpdateMerchant(ctx, current)
+	if err != nil {
+		return entity.PlatformMerchant{}, err
+	}
+	u.recordMerchantChange(ctx, actor, before, updated)
+	return updated, nil
+}
+
+// recordMerchantChange mencatat perubahan merchant beserta nilai sebelum/sesudah tiap field yang berubah.
+// Perubahan isActive dicatat sebagai aksi tersendiri (nonaktif/aktif kembali).
+func (u usecase) recordMerchantChange(ctx context.Context, actor util.AccessClaims, before, after entity.PlatformMerchant) {
+	changes := map[string]any{}
+	diff := func(field string, from, to any) {
+		if fmt.Sprint(from) != fmt.Sprint(to) {
+			changes[field] = map[string]any{"from": from, "to": to}
+		}
+	}
+	diff("name", before.Name, after.Name)
+	diff("queuePrefix", derefString(before.QueuePrefix), derefString(after.QueuePrefix))
+	diff("templateId", derefInt(before.TemplateID), derefInt(after.TemplateID))
+	diff("currentPeriodStart", derefTime(before.CurrentPeriodStart), derefTime(after.CurrentPeriodStart))
+	diff("currentPeriodEnd", derefTime(before.CurrentPeriodEnd), derefTime(after.CurrentPeriodEnd))
+
+	action := auditMerchantUpdated
+	switch {
+	case before.IsActive && !after.IsActive:
+		action = auditMerchantDeactived
+	case !before.IsActive && after.IsActive:
+		action = auditMerchantReactived
+	case len(changes) == 0:
+		return // tidak ada yang berubah (mis. nonaktifkan merchant yang sudah nonaktif)
+	}
+	u.record(ctx, entity.AuditEntry{
+		UserID: actor.UserID, MerchantID: after.MerchantID, Action: action,
+		TargetType: targetMerchant, TargetID: after.MerchantID,
+		Detail: changesDetail(changes),
+	})
+}
+
+// changesDetail membungkus perubahan; nil bila tidak ada (mis. nonaktifkan tanpa mengubah field lain).
+func changesDetail(changes map[string]any) map[string]any {
+	if len(changes) == 0 {
+		return nil
+	}
+	return map[string]any{"changes": changes}
+}
+
+func derefString(p *string) any {
+	if p == nil {
+		return nil
+	}
+	return *p
+}
+
+func derefInt(p *int) any {
+	if p == nil {
+		return nil
+	}
+	return *p
+}
+
+func derefTime(p *time.Time) any {
+	if p == nil {
+		return nil
+	}
+	return p.UTC().Format(time.RFC3339)
 }
 
 // DeactivateMerchant menonaktifkan merchant (soft delete): user-nya tidak bisa login dan

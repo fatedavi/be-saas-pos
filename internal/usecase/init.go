@@ -14,6 +14,7 @@ type usecase struct {
 	config    config.Main
 	auth      authRepository
 	merchants merchantRepository
+	audit     auditRepository
 	rules     *Rules
 	statuses  *ttlCache[statusSet]
 	tokens    *util.TokenManager
@@ -25,7 +26,7 @@ type usecase struct {
 
 // NewUsecase builds the usecase used by the HTTP handler.
 // Add each repository as an explicit parameter; no DI framework.
-func NewUsecase(config config.Main, auth authRepository, merchants merchantRepository, reference configRepository) (usecase, error) {
+func NewUsecase(config config.Main, auth authRepository, merchants merchantRepository, reference configRepository, audit auditRepository) (usecase, error) {
 	tokens, err := util.NewTokenManager(config.Auth.JWTSecret, config.Auth.AccessTokenTTL)
 	if err != nil {
 		return usecase{}, fmt.Errorf("init token manager: %w", err)
@@ -38,6 +39,7 @@ func NewUsecase(config config.Main, auth authRepository, merchants merchantRepos
 		config:    config,
 		auth:      auth,
 		merchants: merchants,
+		audit:     audit,
 		rules:     NewRules(reference),
 		statuses: newTTLCache(referenceCacheTTL, func(ctx context.Context) (statusSet, error) {
 			list, err := reference.ListMerchantStatuses(ctx)

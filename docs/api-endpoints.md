@@ -315,8 +315,9 @@ Skema ini dirujuk di endpoint dengan namanya.
 
 ### AuditLog
 ```json
-{ "auditLogId": "55000000-0000-4000-8000-000000000001", "userId": "0b4b4d0e-6f1c-4d5e-9a3b-1f2e3d4c5b6a", "userName": "Ahmad Fauzi", "action": "PRODUCT_UPDATED", "ipAddress": "103.10.20.30", "createdAt": "2026-12-23T03:00:00Z" }
+{ "auditLogId": "55000000-0000-4000-8000-000000000001", "userId": "0b4b4d0e-6f1c-4d5e-9a3b-1f2e3d4c5b6a", "userName": "Ahmad Fauzi", "merchantId": "9f3c2d10-...", "action": "MERCHANT_UPDATED", "targetType": "MERCHANT", "targetId": "9f3c2d10-...", "detail": { "changes": { "name": { "from": "A", "to": "B" } } }, "ipAddress": "103.10.20.30", "createdAt": "2026-12-23T03:00:00Z" }
 ```
+`merchantId`, `targetType`, `targetId`, `detail`, `ipAddress` bisa `null`.
 
 ### PlatformMerchant
 ```json
@@ -796,7 +797,7 @@ Akses: `owner`.
 ### Audit log
 Akses: `owner`.
 
-`GET /audit-logs` — query `userId`, `action`, `from`, `to`, `page`, `perPage`. Response `200`: `Paged<AuditLog>`. ⚠️ butuh `audit_logs.merchant_id`. Isi log tidak boleh memuat password, token, atau data kartu.
+✅ Dikerjakan (PSPDI-22). `GET /audit-logs`: owner, hanya log merchant sendiri (merchant dari token; `merchantId` dari client diabaikan). Query `userId`, `action`, `targetType`, `targetId`, `from`, `to`, `page`, `perPage`. Response `200`: `Paged<AuditLog>`. Isi log tidak memuat password, token, atau data kartu.
 
 ---
 
@@ -979,7 +980,9 @@ Response `200`: `PlatformMerchant`. Error: `404` (plan tidak ada). Aksi dicatat 
 Response `200`: `PlatformMerchant`. Saat `SUSPENDED`, login user merchant ditolak dan halaman publiknya tidak tampil.
 
 ### `GET /platform/audit-logs`
-Query: `merchantId`, `userId`, `action`, `from`, `to`, `page`, `perPage`. Response `200`: `Paged<AuditLog>`.
+✅ Dikerjakan (PSPDI-22). Superadmin, seluruh merchant. Query: `merchantId`, `userId`, `action`, `targetType`, `targetId`, `from`, `to` (RFC3339 atau `YYYY-MM-DD`; tanggal `to` berlaku sampai akhir hari itu), `page`, `perPage`. Terbaru dulu. Response `200`: `Paged<AuditLog>`. Hanya baca: tidak ada POST/PUT/PATCH/DELETE.
+
+Aksi yang dicatat: `AUTH_LOGIN`, `AUTH_LOGIN_FAILED`, `AUTH_ACCOUNT_LOCKED`, `AUTH_LOGOUT`, `AUTH_PASSWORD_CHANGED`, `AUTH_REFRESH_REUSE`, `MERCHANT_CREATED`, `MERCHANT_UPDATED` (dengan nilai sebelum/sesudah per field), `MERCHANT_DEACTIVATED`, `MERCHANT_REACTIVATED`. Gagal menulis log hanya dilaporkan di log aplikasi dan tidak menggagalkan aksi user. Login dengan email yang tidak terdaftar tidak dicatat (tidak ada user untuk dikaitkan).
 
 ### Ditunda
 `GET /platform/dashboard/*` (MRR, ARPU, churn, onboarding), billing, VA, invoice ⚠️ 🕓; inventori kartu NFC dan kesehatan server ❌ 🕓.
