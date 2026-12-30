@@ -15,13 +15,14 @@ import (
 const headID = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
 
 type fakeMerchantRepo struct {
-	plans     map[int]bool
-	merchants map[string]entity.PlatformMerchant
-	created   *entity.NewMerchant
-	createErr error
-	updated   *entity.PlatformMerchant
-	listReq   entity.ListMerchantsReq
-	listTotal int
+	plans      map[int]bool
+	merchants  map[string]entity.PlatformMerchant
+	created    *entity.NewMerchant
+	createErr  error
+	updated    *entity.PlatformMerchant
+	listReq    entity.ListMerchantsReq
+	listTotal  int
+	tenantSeen []string
 }
 
 func (f *fakeMerchantRepo) PlanExists(_ context.Context, id int) (bool, error) {
@@ -44,6 +45,20 @@ func (f *fakeMerchantRepo) GetPlatformMerchant(_ context.Context, id string) (en
 func (f *fakeMerchantRepo) ListPlatformMerchants(_ context.Context, r entity.ListMerchantsReq) ([]entity.PlatformMerchant, int, error) {
 	f.listReq = r
 	return nil, f.listTotal, nil
+}
+
+// GetTenantMerchant meniru repository asli: membaca tenant dari context, bukan dari argumen.
+func (f *fakeMerchantRepo) GetTenantMerchant(ctx context.Context) (entity.TenantMerchant, error) {
+	id := util.TenantFrom(ctx)
+	if id == "" {
+		return entity.TenantMerchant{}, util.ErrForbidden
+	}
+	f.tenantSeen = append(f.tenantSeen, id)
+	m, ok := f.merchants[id]
+	if !ok {
+		return entity.TenantMerchant{}, util.ErrResourceNotFound
+	}
+	return entity.TenantMerchant{MerchantID: m.MerchantID, Name: m.Name, Slug: m.Slug, Status: m.Status}, nil
 }
 func (f *fakeMerchantRepo) UpdateMerchant(_ context.Context, m entity.PlatformMerchant) (entity.PlatformMerchant, error) {
 	f.updated = &m

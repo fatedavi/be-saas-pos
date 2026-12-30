@@ -33,12 +33,14 @@ type Usecase interface {
 	UpdateMerchant(ctx context.Context, actor util.AccessClaims, merchantID string, req entity.UpdateMerchantReq) (entity.PlatformMerchant, error)
 	DeactivateMerchant(ctx context.Context, actor util.AccessClaims, merchantID string) error
 	ListMerchantStatuses(ctx context.Context, actor util.AccessClaims) (entity.MerchantStatusList, error)
+	GetMerchantInfo(ctx context.Context, actor util.AccessClaims) (entity.TenantMerchant, error)
 }
 
 // Kode response berformat <MODUL>-<NNN>. <MODUL>-000 berarti sukses.
 // Katalog lengkap ada di docs/api-endpoints.md bagian 1.4.
 const (
 	codeAuthOK     = "AUTH-000"
+	codeMerchantOK = "MRC-000"
 	codePlatformOK = "PLT-000"
 
 	codeBadRequest      = "GEN-001"

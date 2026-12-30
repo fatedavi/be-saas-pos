@@ -139,3 +139,15 @@ type MerchantStatus struct {
 type MerchantStatusList struct {
 	Items []MerchantStatus `json:"items"`
 }
+
+// TenantMerchant adalah identitas merchant milik user yang login (GET /merchant/info).
+type TenantMerchant struct {
+	MerchantID string `json:"merchantId"`
+	Name       string `json:"name"`
+	Slug       string `json:"slug"`
+	Status     string `json:"status"`
+	StatusName string `json:"statusName"`
+	PlanID     int    `json:"planId"`
+	PlanName   string `json:"planName"`
+	IsBranch   bool   `json:"isBranch"`
+}

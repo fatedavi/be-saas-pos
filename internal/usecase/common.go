@@ -73,6 +73,8 @@ type merchantRepository interface {
 	ListPlatformMerchants(ctx context.Context, req entity.ListMerchantsReq) ([]entity.PlatformMerchant, int, error)
 	// UpdateMerchant menulis kolom yang boleh diubah. Bila IsActive false, semua sesi
 	// user merchant itu dicabut dalam transaksi yang sama.
+	// GetTenantMerchant membaca merchant milik tenant di context (util.WithTenant).
+	GetTenantMerchant(ctx context.Context) (entity.TenantMerchant, error)
 	UpdateMerchant(ctx context.Context, m entity.PlatformMerchant) (entity.PlatformMerchant, error)
 }
 
