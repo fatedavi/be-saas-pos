@@ -66,14 +66,16 @@ func (r authRepository) GetMerchantByID(ctx context.Context, merchantID string) 
 
 func (r authRepository) ListMenus(ctx context.Context, roleID int, planID *int) ([]entity.Menu, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT m.menu_id, m.name, COALESCE(m.description, '')
+		SELECT m.menu_id, m.name, COALESCE(m.description, ''), m.path, m.icon, m.sort_order, m.parent_id::text
 		FROM menus m
 		JOIN role_menus rm ON rm.menu_id = m.menu_id AND rm.role_id = $1 AND rm.is_active = 'Y'
 		WHERE m.is_active = 'Y'
 		  AND ($2::int IS NULL OR EXISTS (
 		        SELECT 1 FROM plan_menus pm
 		        WHERE pm.menu_id = m.menu_id AND pm.plan_id = $2 AND pm.is_active = 'Y'))
-		ORDER BY m.name`, roleID, planID)
+		-- urutan pohon: induk menurut sort_order, tiap induk diikuti anak-anaknya
+		ORDER BY COALESCE((SELECT p.sort_order FROM menus p WHERE p.menu_id = m.parent_id), m.sort_order),
+		         (m.parent_id IS NOT NULL), m.sort_order, m.name`, roleID, planID)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +84,7 @@ func (r authRepository) ListMenus(ctx context.Context, roleID int, planID *int) 
 	menus := []entity.Menu{}
 	for rows.Next() {
 		var m entity.Menu
-		if err := rows.Scan(&m.MenuID, &m.Name, &m.Description); err != nil {
+		if err := rows.Scan(&m.MenuID, &m.Name, &m.Description, &m.Path, &m.Icon, &m.SortOrder, &m.ParentID); err != nil {
 			return nil, err
 		}
 		menus = append(menus, m)

@@ -5,6 +5,13 @@ versi mengikuti [Semantic Versioning](https://semver.org/).
 
 ## [0.8.0] - 2026-12-30
 
+### Added (PSPDI-7, PSPDI-8)
+- Migrasi 009: `menus` mendapat `path`, `icon`, `sort_order`, `parent_id`; `audit_logs` mendapat `merchant_id`,
+  `target_type`, `target_id`, `detail` (jsonb) beserta indeks
+- Migrasi 010 (idempotent): role, 17 menu sidebar (platform, merchant, kasir; Inventory dan Tampilan bersubmenu),
+  `role_menus`, `plan_menus` paket free, dan 3 tema awal. Database baru langsung bisa login dan melihat sidebar
+- Menu di response login berisi `path`, `icon`, `sortOrder`, `parentId` dan berurutan sebagai pohon
+
 ### Added (PSPDI-10)
 - Otorisasi per rute: `requireRoles` (daftar role) dan `requireTenant` (owner/cashier dengan `merchantId` di token)
 - Isolasi data merchant: `merchant_id` hanya dari klaim token (`util.WithTenant`), tidak pernah dari body/query/path;
