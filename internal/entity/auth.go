@@ -30,9 +30,13 @@ type Merchant struct {
 
 // Menu adalah menu sidebar yang boleh diakses user.
 type Menu struct {
-	MenuID      string `json:"menuId"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	MenuID      string  `json:"menuId"`
+	Name        string  `json:"name"`
+	Description string  `json:"description"`
+	Path        *string `json:"path"` // nil untuk grup tanpa halaman sendiri
+	Icon        *string `json:"icon"`
+	SortOrder   int     `json:"sortOrder"`
+	ParentID    *string `json:"parentId"` // nil untuk menu tingkat atas
 }
 
 // Session adalah satu refresh token yang tersimpan (dalam bentuk hash).

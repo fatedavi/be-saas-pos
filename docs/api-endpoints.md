@@ -365,8 +365,9 @@ Response `200` (+ cookie `refresh_token`), dengan envelope lengkap:
     "user": { "userId": "0b4b4d0e-...", "name": "Ahmad Fauzi", "email": "ahmad@kopiruangtenang.id", "phone": "081234567890", "role": { "roleId": 2, "name": "owner" } },
     "merchant": { "merchantId": "7c9e6679-...", "name": "Kopi Ruang Tenang - Senopati", "slug": "krt-senopati", "status": "ACTIVE", "planId": 2, "isBranch": false },
     "menus": [
-      { "menuId": "66000000-...", "name": "Dashboard", "description": "Dashboard utama" },
-      { "menuId": "66000000-...", "name": "Produk", "description": "Manajemen produk" }
+      { "menuId": "66000000-...", "name": "Pesanan", "description": "Daftar dan status pesanan", "path": "/orders", "icon": "receipt_long", "sortOrder": 10, "parentId": null },
+      { "menuId": "66000000-...", "name": "Inventory", "description": "Bahan baku dan stok", "path": null, "icon": "inventory_2", "sortOrder": 30, "parentId": null },
+      { "menuId": "66000000-...", "name": "Item", "description": "Bahan baku", "path": "/inventory/items", "icon": "category", "sortOrder": 10, "parentId": "66000000-..." }
     ],
     "outlets": [
       { "merchantId": "7c9e6679-...", "name": "Kopi Ruang Tenang - Senopati", "isCurrent": true },
@@ -376,7 +377,7 @@ Response `200` (+ cookie `refresh_token`), dengan envelope lengkap:
   }
 }
 ```
-`menus` = `role_menus` ∩ `plan_menus`. `outlets` berisi outlet yang boleh diakses user (keputusan #5). Bentuk `data` ini disebut **`AuthSession`** dan dipakai juga oleh `refresh` dan `switch-outlet`.
+`menus` = `role_menus` ∩ `plan_menus`, berurutan sebagai pohon (induk lalu anak-anaknya menurut `sortOrder`); `path` kosong untuk grup tanpa halaman, `parentId` kosong untuk menu tingkat atas. Data awal menu, role, dan 3 tema ada di migrasi 010. `outlets` berisi outlet yang boleh diakses user (keputusan #5). Bentuk `data` ini disebut **`AuthSession`** dan dipakai juga oleh `refresh` dan `switch-outlet`.
 
 Error: `401 AUTH-001` (pesan sama untuk email salah atau password salah; customer `is_customer='Y'` juga ditolak dengan pesan yang sama), `403 AUTH-003`, `429 AUTH-005` (gagal berturut-turut sebanyak aturan `auth.max_failed_attempts`, bawaan 5, mengunci akun selama `auth.lock_duration_minutes`, bawaan 15 menit; password benar pun ditolak selama terkunci), `429 GEN-007`.
 
