@@ -34,6 +34,8 @@ type Usecase interface {
 	DeactivateMerchant(ctx context.Context, actor util.AccessClaims, merchantID string) error
 	ListMerchantStatuses(ctx context.Context, actor util.AccessClaims) (entity.MerchantStatusList, error)
 	GetMerchantInfo(ctx context.Context, actor util.AccessClaims) (entity.TenantMerchant, error)
+	ListAuditLogs(ctx context.Context, actor util.AccessClaims, req entity.ListAuditLogsReq) (entity.AuditLogPage, error)
+	ListTenantAuditLogs(ctx context.Context, actor util.AccessClaims, req entity.ListAuditLogsReq) (entity.AuditLogPage, error)
 }
 
 // Kode response berformat <MODUL>-<NNN>. <MODUL>-000 berarti sukses.
@@ -41,6 +43,7 @@ type Usecase interface {
 const (
 	codeAuthOK     = "AUTH-000"
 	codeMerchantOK = "MRC-000"
+	codeAuditOK    = "AUD-000"
 	codePlatformOK = "PLT-000"
 
 	codeBadRequest      = "GEN-001"

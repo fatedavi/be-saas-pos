@@ -105,7 +105,7 @@ func (h *handler) authenticate(next http.HandlerFunc, allowPasswordChange bool) 
 			writeError(w, util.ErrPasswordChangeRequired)
 			return
 		}
-		ctx := util.WithActor(context.WithValue(r.Context(), ctxKey{}, claims), claims.UserID)
+		ctx := util.WithClientIP(util.WithActor(context.WithValue(r.Context(), ctxKey{}, claims), claims.UserID), clientIP(r))
 		next(w, r.WithContext(ctx))
 	}
 }

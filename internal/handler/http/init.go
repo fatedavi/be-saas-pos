@@ -36,5 +36,7 @@ func (h *handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/platform/merchants/{merchantId}", h.requireRole(roleSuperadmin, h.UpdateMerchant))
 	mux.HandleFunc("DELETE /api/v1/platform/merchants/{merchantId}", h.requireRole(roleSuperadmin, h.DeactivateMerchant))
 	mux.HandleFunc("GET /api/v1/merchant/info", h.requireTenant(h.GetMerchantInfo))
+	mux.HandleFunc("GET /api/v1/platform/audit-logs", h.requireRole(roleSuperadmin, h.ListAuditLogs))
+	mux.HandleFunc("GET /api/v1/audit-logs", h.requireTenant(h.ListTenantAuditLogs))
 	mux.HandleFunc("GET /api/v1/platform/merchant-statuses", h.requireRole(roleSuperadmin, h.ListMerchantStatuses))
 }

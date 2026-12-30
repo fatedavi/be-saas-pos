@@ -22,7 +22,7 @@ func InitHTTPDependency(mux *http.ServeMux, modules modules.Modules, cfg config.
 	merchantRepository := db.NewMerchantRepository(modules.DB)
 	configRepository := db.NewConfigRepository(modules.DB)
 
-	usecaseInstance, err := usecase.NewUsecase(cfg, authRepository, merchantRepository, configRepository)
+	usecaseInstance, err := usecase.NewUsecase(cfg, authRepository, merchantRepository, configRepository, db.NewAuditRepository(modules.DB))
 	if err != nil {
 		return fmt.Errorf("init usecase: %w", err)
 	}

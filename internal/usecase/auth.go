@@ -59,8 +59,12 @@ func (u usecase) Login(ctx context.Context, req entity.LoginReq) (entity.AuthSes
 		}
 		if locked {
 			slog.WarnContext(ctx, "account locked after failed logins", "user_id", user.UserID)
+			u.record(ctx, entity.AuditEntry{UserID: user.UserID, MerchantID: user.MerchantID, Action: auditAccountLocked,
+				TargetType: targetUser, TargetID: user.UserID, IPAddress: req.IPAddress})
 			return entity.AuthSession{}, &util.LockedError{RetryAfter: loginRule.LockDuration}
 		}
+		u.record(ctx, entity.AuditEntry{UserID: user.UserID, MerchantID: user.MerchantID, Action: auditLoginFailed,
+			TargetType: targetUser, TargetID: user.UserID, IPAddress: req.IPAddress})
 		return entity.AuthSession{}, util.ErrInvalidCredentials
 	}
 
@@ -82,6 +86,8 @@ func (u usecase) Login(ctx context.Context, req entity.LoginReq) (entity.AuthSes
 	if err := u.storeNewRefreshToken(ctx, &session, user.UserID, req.UserAgent, req.IPAddress, ""); err != nil {
 		return entity.AuthSession{}, err
 	}
+	u.record(ctx, entity.AuditEntry{UserID: user.UserID, MerchantID: user.MerchantID, Action: auditLogin,
+		TargetType: targetUser, TargetID: user.UserID, IPAddress: req.IPAddress})
 	return session, nil
 }
 
@@ -105,6 +111,7 @@ func (u usecase) Refresh(ctx context.Context, refreshToken string, meta entity.C
 		if err := u.auth.RevokeAllUserSessions(ctx, current.UserID); err != nil {
 			return entity.AuthSession{}, fmt.Errorf("revoke all sessions: %w", err)
 		}
+		u.recordForUser(ctx, current.UserID, auditRefreshReuse, meta.IPAddress)
 		return entity.AuthSession{}, util.ErrRefreshInvalid
 	}
 	if !u.now().Before(current.ExpiresAt) {
@@ -153,7 +160,18 @@ func (u usecase) Logout(ctx context.Context, userID, refreshToken string) error 
 	if err := u.auth.RevokeSession(ctx, current.SessionID); err != nil {
 		return fmt.Errorf("revoke session: %w", err)
 	}
+	u.recordForUser(ctx, userID, auditLogout, "")
 	return nil
+}
+
+// recordForUser mencatat aksi auth untuk user tertentu; merchant-nya dicari dari data user.
+func (u usecase) recordForUser(ctx context.Context, userID, action, ip string) {
+	merchantID := ""
+	if user, err := u.auth.GetUserByID(ctx, userID); err == nil {
+		merchantID = user.MerchantID
+	}
+	u.record(ctx, entity.AuditEntry{UserID: userID, MerchantID: merchantID, Action: action,
+		TargetType: targetUser, TargetID: userID, IPAddress: ip})
 }
 
 // ChangePassword mengganti password user yang sedang login. Password lama wajib benar
@@ -210,6 +228,8 @@ func (u usecase) ChangePassword(ctx context.Context, actor util.AccessClaims, re
 			return entity.AuthSession{}, fmt.Errorf("register failed login: %w", err)
 		}
 		if locked {
+			u.record(ctx, entity.AuditEntry{UserID: user.UserID, MerchantID: user.MerchantID, Action: auditAccountLocked,
+				TargetType: targetUser, TargetID: user.UserID, IPAddress: meta.IPAddress})
 			return entity.AuthSession{}, &util.LockedError{RetryAfter: loginRule.LockDuration}
 		}
 		return entity.AuthSession{}, &util.ValidationError{Errors: []util.FieldError{{Field: "currentPassword", Message: "is incorrect"}}}
@@ -235,6 +255,8 @@ func (u usecase) ChangePassword(ctx context.Context, actor util.AccessClaims, re
 	if err := u.storeNewRefreshToken(ctx, &session, user.UserID, meta.UserAgent, meta.IPAddress, ""); err != nil {
 		return entity.AuthSession{}, err
 	}
+	u.record(ctx, entity.AuditEntry{UserID: user.UserID, MerchantID: user.MerchantID, Action: auditPasswordChanged,
+		TargetType: targetUser, TargetID: user.UserID, IPAddress: meta.IPAddress})
 	return session, nil
 }
 

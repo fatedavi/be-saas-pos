@@ -5,6 +5,13 @@ versi mengikuti [Semantic Versioning](https://semver.org/).
 
 ## [0.8.0] - 2026-12-30
 
+### Added (PSPDI-22)
+- Pencatatan audit log: login, login gagal, penguncian akun, logout, ganti password, refresh token terpakai ulang,
+  buat/ubah/nonaktifkan/aktifkan merchant (ubah memuat nilai sebelum dan sesudah tiap field). `detail` disaring dari
+  kunci rahasia (password, token, hash, kartu); gagal menulis log tidak menggagalkan request
+- `GET /api/v1/platform/audit-logs` (superadmin, semua merchant) dan `GET /api/v1/audit-logs` (owner, merchant dari token),
+  dengan filter user, aksi, objek, rentang tanggal, dan paginasi. Hanya baca: tidak ada rute ubah/hapus
+
 ### Added (PSPDI-7, PSPDI-8)
 - Migrasi 009: `menus` mendapat `path`, `icon`, `sort_order`, `parent_id`; `audit_logs` mendapat `merchant_id`,
   `target_type`, `target_id`, `detail` (jsonb) beserta indeks

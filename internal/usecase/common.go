@@ -84,3 +84,9 @@ type superadminRepository interface {
 	// Mengembalikan true bila baris dibuat.
 	CreateSuperadminIfNone(ctx context.Context, s entity.NewSuperadmin) (bool, error)
 }
+
+// auditRepository hanya punya Insert dan List: audit_logs tidak bisa diubah atau dihapus lewat aplikasi.
+type auditRepository interface {
+	InsertAuditLog(ctx context.Context, e entity.AuditEntry) error
+	ListAuditLogs(ctx context.Context, req entity.ListAuditLogsReq) ([]entity.AuditLog, int, error)
+}
